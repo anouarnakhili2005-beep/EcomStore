@@ -1,0 +1,80 @@
+@model AdminCategoriesViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Gestion des catégories";
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="ts-surface overflow-hidden">
+            <div class="table-responsive">
+                <table class="table ts-table mb-0 small">
+                    <thead>
+                        <tr>
+                            <th>Nom &amp; Slug</th>
+                            <th>Description</th>
+                            <th class="text-center">Produits</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var cat in Model.Categories)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-bold text-dark">@cat.Nom</div>
+                                    <div class="text-muted"><code>@cat.Slug</code></div>
+                                </td>
+                                <td class="text-muted">@cat.Description</td>
+                                <td class="text-center"><span class="badge text-bg-light border text-dark ts-tabular">@cat.ProductCount</span></td>
+                                <td class="text-end">
+                                    <form asp-controller="Admin" asp-action="SupprimerCategorie" method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@cat.Id" />
+                                        <button type="submit" class="btn btn-ts-outline btn-sm text-danger" @(cat.ProductCount > 0 ? "disabled" : "") title="@(cat.ProductCount > 0 ? "Déplacez les produits avant de supprimer" : "Supprimer")">
+                                            Supprimer
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="ts-surface p-4">
+            <h2 class="h6 fw-bold mb-3">Nouvelle catégorie</h2>
+            <form asp-controller="Admin" asp-action="AjouterCategorie" method="post">
+                <div class="mb-3">
+                    <label for="catNom" class="form-label small fw-semibold">Nom</label>
+                    <input id="catNom" type="text" name="Nom" class="form-control form-control-sm" placeholder="ex : Réseau & Wi-Fi…" required />
+                </div>
+                <div class="mb-3">
+                    <label for="catDesc" class="form-label small fw-semibold">Description</label>
+                    <textarea id="catDesc" name="Description" class="form-control form-control-sm" rows="2" placeholder="Courte description…"></textarea>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-7">
+                        <label for="catIcone" class="form-label small fw-semibold">Icône</label>
+                        <select id="catIcone" name="Icone" class="form-select form-select-sm">
+                            <option value="keyboard">Clavier</option>
+                            <option value="headphones">Audio</option>
+                            <option value="monitor">Écran</option>
+                            <option value="hard-drive">Stockage</option>
+                            <option value="cpu">Composants</option>
+                            <option value="cable">Accessoires</option>
+                            <option value="box">Général</option>
+                        </select>
+                    </div>
+                    <div class="col-5">
+                        <label for="catOrdre" class="form-label small fw-semibold">Ordre</label>
+                        <input id="catOrdre" type="number" name="OrdreAffichage" value="7" min="1" max="99" class="form-control form-control-sm" />
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-ts-primary btn-sm w-100">Créer la catégorie</button>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,50 @@
+@model AdminReviewsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Modération des avis clients";
+}
+
+<section class="ts-surface overflow-hidden">
+    <div class="table-responsive">
+        <table class="table ts-table mb-0 small">
+            <thead>
+                <tr>
+                    <th>Produit</th>
+                    <th>Client</th>
+                    <th>Note &amp; Commentaire</th>
+                    <th>Date</th>
+                    <th class="text-end">Modération</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Avis.Count == 0)
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-5">Aucun avis client publié.</td></tr>
+                }
+                @foreach (var avis in Model.Avis)
+                {
+                    <tr>
+                        <td class="fw-semibold">
+                            @if (avis.Produit is not null)
+                            {
+                                <a asp-controller="Shop" asp-action="Details" asp-route-id="@avis.ProduitId" class="text-dark text-decoration-none">@avis.Produit.Nom</a>
+                            }
+                        </td>
+                        <td>@avis.Utilisateur?.Nom</td>
+                        <td>
+                            <div class="ts-stars mb-1">@(new string('★', avis.Note))@(new string('☆', 5 - avis.Note)) <strong class="text-dark ms-1">@avis.Titre</strong></div>
+                            <div class="text-muted">@avis.Commentaire</div>
+                        </td>
+                        <td class="text-muted ts-tabular text-nowrap">@avis.DateCreation.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                        <td class="text-end">
+                            <form asp-controller="Admin" asp-action="SupprimerAvis" method="post">
+                                <input type="hidden" name="id" value="@avis.Id" />
+                                <button type="submit" class="btn btn-ts-outline btn-sm text-danger">Supprimer</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

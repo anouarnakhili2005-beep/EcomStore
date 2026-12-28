@@ -1,0 +1,208 @@
+@model CatalogViewModel
+@{
+    Layout = "_ShopLayout";
+    ViewData["Title"] = string.IsNullOrWhiteSpace(Model.ActiveCategorieNom) ? "Catalogue" : Model.ActiveCategorieNom;
+    ViewData["CartSummary"] = Model.Panier;
+    ViewData["CurrentSearch"] = Model.Search;
+    ViewData["ActiveCategorieSlug"] = Model.CategorieSlug;
+    ViewData["WishlistIds"] = Model.WishlistIds;
+}
+
+<nav aria-label="Fil d'Ariane" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-controller="Shop" asp-action="Index" class="text-decoration-none text-muted">Accueil</a></li>
+        <li class="breadcrumb-item @(string.IsNullOrEmpty(Model.ActiveCategorieNom) ? "active" : "")">
+            @if (string.IsNullOrEmpty(Model.ActiveCategorieNom))
+            {
+                <span>Catalogue</span>
+            }
+            else
+            {
+                <a asp-controller="Shop" asp-action="Catalog" class="text-decoration-none text-muted">Catalogue</a>
+            }
+        </li>
+        @if (!string.IsNullOrEmpty(Model.ActiveCategorieNom))
+        {
+            <li class="breadcrumb-item active" aria-current="page">@Model.ActiveCategorieNom</li>
+        }
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 pb-4 mb-4 border-bottom">
+    <div>
+        <h1 class="h2 fw-bold mb-1">
+            @(string.IsNullOrEmpty(Model.ActiveCategorieNom) ? "Catalogue" : Model.ActiveCategorieNom)
+        </h1>
+        <p class="text-muted small mb-0 ts-tabular">
+            @Model.TotalResults produit@(Model.TotalResults > 1 ? "s" : "")
+            @if (!string.IsNullOrWhiteSpace(Model.Search))
+            {
+                <text> pour « @Model.Search »</text>
+            }
+        </p>
+    </div>
+
+    <form asp-controller="Shop" asp-action="Catalog" method="get" class="d-flex align-items-center gap-2">
+        <input type="hidden" name="search" value="@Model.Search" />
+        <input type="hidden" name="categorie" value="@Model.CategorieSlug" />
+        <input type="hidden" name="marque" value="@Model.Marque" />
+        <input type="hidden" name="prixMin" value="@Model.PrixMin" />
+        <input type="hidden" name="prixMax" value="@Model.PrixMax" />
+        @if (Model.EnStockSeulement) { <input type="hidden" name="enStock" value="true" /> }
+        @if (Model.EnPromoSeulement) { <input type="hidden" name="enPromo" value="true" /> }
+
+        <label for="catalogSortSelect" class="small text-muted mb-0">Trier</label>
+        <select id="catalogSortSelect" name="sort" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+            <option value="recent" selected="@(Model.Sort == "recent")">Nouveautés</option>
+            <option value="prix_asc" selected="@(Model.Sort == "prix_asc")">Prix croissant</option>
+            <option value="prix_desc" selected="@(Model.Sort == "prix_desc")">Prix décroissant</option>
+            <option value="note" selected="@(Model.Sort == "note")">Mieux notés</option>
+            <option value="promo" selected="@(Model.Sort == "promo")">Promotions</option>
+            <option value="nom" selected="@(Model.Sort == "nom")">Nom (A–Z)</option>
+        </select>
+    </form>
+</div>
+
+<div class="row g-4 g-lg-5 align-items-start">
+    <!-- Filtres Minimalistes -->
+    <aside class="col-lg-3" aria-label="Filtres">
+        <div class="p-3 p-lg-4 rounded-4" style="background: var(--kova-admin-bg); border: 1px solid var(--kova-border);">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h2 class="h6 fw-bold mb-0">Filtres</h2>
+                <a asp-controller="Shop" asp-action="Catalog" class="small text-decoration-none" style="color: var(--kova-accent);">Réinitialiser</a>
+            </div>
+
+            <form asp-controller="Shop" asp-action="Catalog" method="get">
+                <input type="hidden" name="sort" value="@Model.Sort" />
+
+                <div class="mb-3">
+                    <label for="filterSearch" class="form-label small fw-semibold">Recherche</label>
+                    <input id="filterSearch" type="search" name="search" value="@Model.Search" class="form-control form-control-sm" autocomplete="off" placeholder="Nom, marque, SKU…" />
+                </div>
+
+                <div class="mb-3">
+                    <label for="filterCategorie" class="form-label small fw-semibold">Catégorie</label>
+                    <select id="filterCategorie" name="categorie" class="form-select form-select-sm">
+                        <option value="">Toutes</option>
+                        @foreach (var cat in Model.Categories)
+                        {
+                            <option value="@cat.Slug" selected="@(Model.CategorieSlug == cat.Slug)">@cat.Nom (@cat.ProductCount)</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label for="filterMarque" class="form-label small fw-semibold">Marque</label>
+                    <select id="filterMarque" name="marque" class="form-select form-select-sm">
+                        <option value="">Toutes</option>
+                        @foreach (var m in Model.Marques)
+                        {
+                            <option value="@m" selected="@(Model.Marque == m)">@m</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <div class="form-label small fw-semibold">Prix (DH)</div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label for="filterPrixMin" class="visually-hidden">Prix minimum</label>
+                            <input id="filterPrixMin" type="number" min="0" step="50" name="prixMin" value="@Model.PrixMin" class="form-control form-control-sm" placeholder="Min" />
+                        </div>
+                        <div class="col-6">
+                            <label for="filterPrixMax" class="visually-hidden">Prix maximum</label>
+                            <input id="filterPrixMax" type="number" min="0" step="50" name="prixMax" value="@Model.PrixMax" class="form-control form-control-sm" placeholder="Max" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-check mb-2">
+                    <input id="filterInStock" class="form-check-input" type="checkbox" name="enStock" value="true" checked="@Model.EnStockSeulement" />
+                    <label class="form-check-label small" for="filterInStock">En stock uniquement</label>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input id="filterPromo" class="form-check-input" type="checkbox" name="enPromo" value="true" checked="@Model.EnPromoSeulement" />
+                    <label class="form-check-label small" for="filterPromo">En promotion</label>
+                </div>
+
+                <button type="submit" class="btn btn-ts-primary btn-sm w-100">Appliquer</button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- Grille Produits -->
+    <div class="col-lg-9">
+        @if (Model.Produits.Count == 0)
+        {
+            <div class="kova-stage p-5 text-center">
+                <h2 class="h5 fw-bold mb-2">Aucun produit ne correspond à votre sélection</h2>
+                <p class="small text-muted mb-4">Essayez d'élargir vos filtres ou réinitialisez la recherche.</p>
+                <a asp-controller="Shop" asp-action="Catalog" class="btn btn-ts-primary btn-sm">Afficher tout le catalogue</a>
+            </div>
+        }
+        else
+        {
+            <div class="row g-4">
+                @foreach (var p in Model.Produits)
+                {
+                    <div class="col-sm-6 col-xl-4">
+                        <partial name="_ProductCard" model="p" />
+                    </div>
+                }
+            </div>
+
+            @if (Model.TotalPages > 1)
+            {
+                <nav class="mt-5 d-flex justify-content-center" aria-label="Pagination">
+                    <ul class="pagination pagination-sm gap-1 mb-0">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link rounded-pill px-3"
+                               asp-controller="Shop" asp-action="Catalog"
+                               asp-route-search="@Model.Search"
+                               asp-route-categorie="@Model.CategorieSlug"
+                               asp-route-marque="@Model.Marque"
+                               asp-route-prixMin="@Model.PrixMin"
+                               asp-route-prixMax="@Model.PrixMax"
+                               asp-route-enStock="@Model.EnStockSeulement"
+                               asp-route-enPromo="@Model.EnPromoSeulement"
+                               asp-route-sort="@Model.Sort"
+                               asp-route-page="@(Model.Page - 1)">Précédent</a>
+                        </li>
+
+                        @for (var pg = 1; pg <= Model.TotalPages; pg++)
+                        {
+                            <li class="page-item @(pg == Model.Page ? "active" : "")">
+                                <a class="page-link rounded-pill px-3 ts-tabular"
+                                   asp-controller="Shop" asp-action="Catalog"
+                                   asp-route-search="@Model.Search"
+                                   asp-route-categorie="@Model.CategorieSlug"
+                                   asp-route-marque="@Model.Marque"
+                                   asp-route-prixMin="@Model.PrixMin"
+                                   asp-route-prixMax="@Model.PrixMax"
+                                   asp-route-enStock="@Model.EnStockSeulement"
+                                   asp-route-enPromo="@Model.EnPromoSeulement"
+                                   asp-route-sort="@Model.Sort"
+                                   asp-route-page="@pg">@pg</a>
+                            </li>
+                        }
+
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link rounded-pill px-3"
+                               asp-controller="Shop" asp-action="Catalog"
+                               asp-route-search="@Model.Search"
+                               asp-route-categorie="@Model.CategorieSlug"
+                               asp-route-marque="@Model.Marque"
+                               asp-route-prixMin="@Model.PrixMin"
+                               asp-route-prixMax="@Model.PrixMax"
+                               asp-route-enStock="@Model.EnStockSeulement"
+                               asp-route-enPromo="@Model.EnPromoSeulement"
+                               asp-route-sort="@Model.Sort"
+                               asp-route-page="@(Model.Page + 1)">Suivant</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        }
+    </div>
+</div>

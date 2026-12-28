@@ -1,0 +1,381 @@
+@model AdminProductsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Produits & Stock";
+}
+
+@section TopbarActions {
+    <button type="button" class="btn btn-ts-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addProduitModal">
+        Nouveau produit
+    </button>
+}
+
+<section class="ts-surface overflow-hidden">
+    <div class="p-3 p-md-4 border-bottom">
+        <form asp-controller="Admin" asp-action="Products" method="get" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <label for="adminProdSearch" class="visually-hidden">Rechercher</label>
+                <input id="adminProdSearch" type="search" name="search" value="@Model.Search" class="form-control form-control-sm" autocomplete="off" placeholder="Nom, marque, SKU…" />
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <label for="adminProdCat" class="visually-hidden">Catégorie</label>
+                <select id="adminProdCat" name="categorieId" class="form-select form-select-sm">
+                    <option value="">Toutes les catégories</option>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        <option value="@cat.Id" selected="@(Model.CategorieId == cat.Id)">@cat.Nom</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-6 col-md-2">
+                <label for="adminStockFilter" class="visually-hidden">Stock</label>
+                <select id="adminStockFilter" name="stockFilter" class="form-select form-select-sm">
+                    <option value="">Tout stock</option>
+                    <option value="low" selected="@(Model.StockFilter == "low")">Stock faible (&le; 5)</option>
+                    <option value="out" selected="@(Model.StockFilter == "out")">Rupture (0)</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-center gap-2">
+                <div class="form-check mb-0">
+                    <input id="adminPromoOnly" class="form-check-input" type="checkbox" name="promoOnly" value="true" checked="@Model.PromoOnly" />
+                    <label class="form-check-label small" for="adminPromoOnly">Promos</label>
+                </div>
+                <button type="submit" class="btn btn-ts-outline btn-sm ms-auto">Filtrer</button>
+                <a asp-controller="Admin" asp-action="Products" class="small text-decoration-none">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table ts-table mb-0 small">
+            <thead>
+                <tr>
+                    <th>Produit</th>
+                    <th>Catégorie</th>
+                    <th class="text-end">Prix</th>
+                    <th class="text-center">Stock</th>
+                    <th class="text-center">Note</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Produits.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-5">Aucun produit trouvé.</td></tr>
+                }
+                @foreach (var p in Model.Produits)
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-3">
+                                <img src="@p.ImageUrl" alt="@p.Nom" width="46" height="46" class="rounded border" style="width: 46px; height: 46px; object-fit: cover; flex-shrink: 0;" onerror="this.onerror=null;this.src='/images/placeholder-product.svg';" />
+                                <div class="min-w-0">
+                                    <div class="fw-semibold text-dark">
+                                        <a asp-controller="Shop" asp-action="Details" asp-route-id="@p.Id" class="text-dark text-decoration-none">@p.Nom</a>
+                                        @if (p.EstEnVedette)
+                                        {
+                                            <span class="badge text-bg-primary ms-1">Vedette</span>
+                                        }
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.78rem;">@p.Marque · <code>@p.Sku</code></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="badge text-bg-light border text-dark">@p.Categorie?.Nom</span></td>
+                        <td class="text-end ts-tabular">
+                            @if (p.EstEnPromo)
+                            {
+                                <div class="ts-price-old">@p.PrixAncien!.Value.ToString("N2")&nbsp;DH</div>
+                            }
+                            <span class="fw-bold">@p.Prix.ToString("N2")&nbsp;DH</span>
+                        </td>
+                        <td class="text-center">
+                            @if (p.Stock <= 0)
+                            {
+                                <span class="ts-badge ts-badge-stock-out ts-tabular">0 — Rupture</span>
+                            }
+                            else if (p.Stock <= 5)
+                            {
+                                <span class="ts-badge ts-badge-stock-low ts-tabular">@p.Stock — Faible</span>
+                            }
+                            else
+                            {
+                                <span class="ts-badge ts-badge-stock-ok ts-tabular">@p.Stock</span>
+                            }
+                        </td>
+                        <td class="text-center ts-tabular">
+                            @(p.NombreAvis > 0 ? $"★ {p.NoteMoyenne:0.0} ({p.NombreAvis})" : "—")
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="button"
+                                    class="btn btn-ts-outline btn-sm me-1"
+                                    data-id="@p.Id"
+                                    data-sku="@p.Sku"
+                                    data-nom="@p.Nom"
+                                    data-marque="@p.Marque"
+                                    data-desc="@p.Description"
+                                    data-specs="@p.Specifications"
+                                    data-prix="@p.Prix.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                    data-prixancien="@(p.PrixAncien?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")"
+                                    data-stock="@p.Stock"
+                                    data-catid="@p.CategorieId"
+                                    data-garantie="@p.GarantieMois"
+                                    data-vedette="@(p.EstEnVedette ? "true" : "false")"
+                                    data-img="@p.ImageUrl"
+                                    data-galerie="@p.ImageGalerie"
+                                    onclick="openEditProductModal(this)">
+                                Modifier
+                            </button>
+                            <button type="button"
+                                    class="btn btn-ts-outline btn-sm text-danger"
+                                    data-id="@p.Id"
+                                    data-nom="@p.Nom"
+                                    onclick="openDeleteProductModal(this)">
+                                Supprimer
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Modal Ajouter Produit -->
+<div class="modal fade" id="addProduitModal" tabindex="-1" aria-labelledby="addProduitModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <form asp-controller="Admin" asp-action="AjouterProduit" method="post" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h2 class="modal-title h5 fw-bold" id="addProduitModalLabel">Ajouter un produit</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label for="addNom" class="form-label small fw-semibold">Nom du produit</label>
+                            <input id="addNom" type="text" name="Nom" class="form-control" maxlength="160" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label for="addSku" class="form-label small fw-semibold">SKU (optionnel)</label>
+                            <input id="addSku" type="text" name="Sku" class="form-control text-uppercase" placeholder="TS-KB-200…" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="addMarque" class="form-label small fw-semibold">Marque</label>
+                            <input id="addMarque" type="text" name="Marque" class="form-control" placeholder="Keychron, Logitech, LG…" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="addCatId" class="form-label small fw-semibold">Catégorie</label>
+                            <select id="addCatId" name="CategorieId" class="form-select" required>
+                                @foreach (var cat in Model.Categories)
+                                {
+                                    <option value="@cat.Id">@cat.Nom</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="addPrix" class="form-label small fw-semibold">Prix (DH)</label>
+                            <input id="addPrix" type="number" step="0.01" min="1" name="Prix" class="form-control" required />
+                        </div>
+                        <div class="col-md-3">
+                            <label for="addPrixAncien" class="form-label small fw-semibold">Ancien prix (promo)</label>
+                            <input id="addPrixAncien" type="number" step="0.01" min="1" name="PrixAncien" class="form-control" placeholder="Optionnel…" />
+                        </div>
+                        <div class="col-md-3">
+                            <label for="addStock" class="form-label small fw-semibold">Stock</label>
+                            <input id="addStock" type="number" min="0" name="Stock" class="form-control" value="10" required />
+                        </div>
+                        <div class="col-md-3">
+                            <label for="addGarantie" class="form-label small fw-semibold">Garantie (mois)</label>
+                            <input id="addGarantie" type="number" min="0" max="60" name="GarantieMois" class="form-control" value="24" />
+                        </div>
+                        <div class="col-12">
+                            <label for="addDesc" class="form-label small fw-semibold">Description</label>
+                            <textarea id="addDesc" name="Description" class="form-control" rows="2" maxlength="1500"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label for="addSpecs" class="form-label small fw-semibold">Spécifications techniques (une ligne « Clé: Valeur »)</label>
+                            <textarea id="addSpecs" name="Specifications" class="form-control" rows="3" placeholder="Capteur: HERO 25K&#10;Autonomie: 70 heures"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="addImageFile" class="form-label small fw-semibold">Image locale (JPG/PNG/WebP — 5 Mo max)</label>
+                            <input id="addImageFile" type="file" name="imageFile" accept=".jpg,.jpeg,.png,.webp" class="form-control" onchange="previewFileInput(this, 'addImgPreview')" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="addImageUrl" class="form-label small fw-semibold">Ou URL d'image</label>
+                            <input id="addImageUrl" type="url" name="ImageUrl" class="form-control" spellcheck="false" placeholder="https://…" oninput="previewUrlInput(this, 'addImgPreview')" />
+                        </div>
+                        <div class="col-md-8">
+                            <label for="addGalerie" class="form-label small fw-semibold">Images secondaires (URLs séparées par « ; »)</label>
+                            <input id="addGalerie" type="text" name="ImageGalerie" class="form-control" spellcheck="false" placeholder="https://…;https://…" />
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <div class="form-check">
+                                <input id="addVedette" class="form-check-input" type="checkbox" name="EstEnVedette" value="true" />
+                                <label class="form-check-label small fw-semibold" for="addVedette">Mettre en vedette</label>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <img id="addImgPreview" src="/images/placeholder-product.svg" alt="Aperçu" width="440" height="145" class="ts-img-preview" onerror="this.onerror=null;this.src='/images/placeholder-product.svg';" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ts-outline" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-ts-primary">Enregistrer le produit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Modifier Produit -->
+<div class="modal fade" id="editProduitModal" tabindex="-1" aria-labelledby="editProduitModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <form asp-controller="Admin" asp-action="ModifierProduit" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="Id" id="editId" />
+                <div class="modal-header">
+                    <h2 class="modal-title h5 fw-bold" id="editProduitModalLabel">Modifier le produit</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label for="editNom" class="form-label small fw-semibold">Nom</label>
+                            <input id="editNom" type="text" name="Nom" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label for="editSku" class="form-label small fw-semibold">SKU</label>
+                            <input id="editSku" type="text" name="Sku" class="form-control text-uppercase" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="editMarque" class="form-label small fw-semibold">Marque</label>
+                            <input id="editMarque" type="text" name="Marque" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="editCatId" class="form-label small fw-semibold">Catégorie</label>
+                            <select id="editCatId" name="CategorieId" class="form-select" required>
+                                @foreach (var cat in Model.Categories)
+                                {
+                                    <option value="@cat.Id">@cat.Nom</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="editPrix" class="form-label small fw-semibold">Prix (DH)</label>
+                            <input id="editPrix" type="number" step="0.01" min="1" name="Prix" class="form-control" required />
+                        </div>
+                        <div class="col-md-3">
+                            <label for="editPrixAncien" class="form-label small fw-semibold">Ancien prix</label>
+                            <input id="editPrixAncien" type="number" step="0.01" min="1" name="PrixAncien" class="form-control" />
+                        </div>
+                        <div class="col-md-3">
+                            <label for="editStock" class="form-label small fw-semibold">Stock</label>
+                            <input id="editStock" type="number" min="0" name="Stock" class="form-control" required />
+                        </div>
+                        <div class="col-md-3">
+                            <label for="editGarantie" class="form-label small fw-semibold">Garantie (mois)</label>
+                            <input id="editGarantie" type="number" min="0" max="60" name="GarantieMois" class="form-control" />
+                        </div>
+                        <div class="col-12">
+                            <label for="editDesc" class="form-label small fw-semibold">Description</label>
+                            <textarea id="editDesc" name="Description" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label for="editSpecs" class="form-label small fw-semibold">Spécifications</label>
+                            <textarea id="editSpecs" name="Specifications" class="form-control" rows="3"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="editImageFile" class="form-label small fw-semibold">Nouvelle image locale (optionnel)</label>
+                            <input id="editImageFile" type="file" name="imageFile" accept=".jpg,.jpeg,.png,.webp" class="form-control" onchange="previewFileInput(this, 'editImgPreview')" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="editImg" class="form-label small fw-semibold">URL image principale</label>
+                            <input id="editImg" type="text" name="ImageUrl" class="form-control" spellcheck="false" oninput="previewUrlInput(this, 'editImgPreview')" />
+                        </div>
+                        <div class="col-md-8">
+                            <label for="editGalerie" class="form-label small fw-semibold">Images secondaires</label>
+                            <input id="editGalerie" type="text" name="ImageGalerie" class="form-control" spellcheck="false" />
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <div class="form-check">
+                                <input id="editVedette" class="form-check-input" type="checkbox" name="EstEnVedette" value="true" />
+                                <label class="form-check-label small fw-semibold" for="editVedette">Produit vedette</label>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <img id="editImgPreview" src="/images/placeholder-product.svg" alt="Aperçu" width="440" height="145" class="ts-img-preview" onerror="this.onerror=null;this.src='/images/placeholder-product.svg';" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ts-outline" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-ts-primary">Mettre à jour</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Confirmation Suppression -->
+<div class="modal fade" id="deleteProduitModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="Admin" asp-action="SupprimerProduit" method="post">
+                <input type="hidden" name="id" id="deleteProductId" />
+                <div class="modal-header">
+                    <h2 class="modal-title h5 fw-bold">Supprimer le produit</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">Confirmez-vous la suppression de <strong id="deleteProductName"></strong> ?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ts-outline" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-danger">Supprimer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openEditProductModal(btn) {
+            document.getElementById('editId').value = btn.dataset.id;
+            document.getElementById('editSku').value = btn.dataset.sku;
+            document.getElementById('editNom').value = btn.dataset.nom;
+            document.getElementById('editMarque').value = btn.dataset.marque;
+            document.getElementById('editDesc').value = btn.dataset.desc;
+            document.getElementById('editSpecs').value = btn.dataset.specs;
+            document.getElementById('editPrix').value = btn.dataset.prix;
+            document.getElementById('editPrixAncien').value = btn.dataset.prixancien;
+            document.getElementById('editStock').value = btn.dataset.stock;
+            document.getElementById('editCatId').value = btn.dataset.catid;
+            document.getElementById('editGarantie').value = btn.dataset.garantie;
+            document.getElementById('editVedette').checked = btn.dataset.vedette === 'true';
+            document.getElementById('editImg').value = btn.dataset.img;
+            document.getElementById('editGalerie').value = btn.dataset.galerie;
+            document.getElementById('editImgPreview').src = btn.dataset.img || '/images/placeholder-product.svg';
+            document.getElementById('editImageFile').value = '';
+            new bootstrap.Modal(document.getElementById('editProduitModal')).show();
+        }
+        function openDeleteProductModal(btn) {
+            document.getElementById('deleteProductId').value = btn.dataset.id;
+            document.getElementById('deleteProductName').textContent = btn.dataset.nom;
+            new bootstrap.Modal(document.getElementById('deleteProduitModal')).show();
+        }
+        function previewFileInput(input, previewId) {
+            const img = document.getElementById(previewId);
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = (e) => { img.src = e.target.result; };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+        function previewUrlInput(input, previewId) {
+            document.getElementById(previewId).src = (input.value || '').trim() || '/images/placeholder-product.svg';
+        }
+    </script>
+}

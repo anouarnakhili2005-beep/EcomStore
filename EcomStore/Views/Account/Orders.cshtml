@@ -1,0 +1,96 @@
+@model AccountOrdersViewModel
+@{
+    Layout = "_ShopLayout";
+    ViewData["Title"] = "Mes commandes";
+
+    string GetStatusBadgeClass(string statut) => statut switch
+    {
+        OrderStatuses.Validee => "ts-badge-status-valid",
+        OrderStatuses.Expediee => "ts-badge-status-shipped",
+        OrderStatuses.Livree => "ts-badge-status-delivered",
+        OrderStatuses.Annulee => "ts-badge-status-cancelled",
+        _ => "ts-badge-status-pending"
+    };
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Mes commandes</h1>
+        <p class="text-muted small mb-0">Suivez l'avancement de vos colis et téléchargez vos factures imprimables.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Account" asp-action="Profile" class="btn btn-ts-outline btn-sm">Mon profil</a>
+        <a asp-controller="Shop" asp-action="Catalog" class="btn btn-ts-primary btn-sm">Nouvelle commande</a>
+    </div>
+</div>
+
+<!-- Filtres par statut -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <a asp-controller="Account" asp-action="Orders" class="ts-pill @(string.IsNullOrEmpty(Model.StatusFilter) ? "is-active" : "")">Toutes</a>
+    @foreach (var s in OrderStatuses.All)
+    {
+        <a asp-controller="Account" asp-action="Orders" asp-route-status="@s" class="ts-pill @(Model.StatusFilter == s ? "is-active" : "")">@s</a>
+    }
+</div>
+
+@if (Model.Commandes.Count == 0)
+{
+    <div class="ts-surface p-5 text-center">
+        <h2 class="h5 fw-bold mb-2">Aucune commande trouvée</h2>
+        <p class="small text-muted mb-4">Vos commandes apparaîtront ici dès votre premier achat.</p>
+        <a asp-controller="Shop" asp-action="Catalog" class="btn btn-ts-primary btn-sm">Parcourir la boutique</a>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-column gap-3">
+        @foreach (var cmd in Model.Commandes)
+        {
+            <article class="ts-surface p-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 border-bottom">
+                    <div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold fs-5 ts-tabular">@cmd.Reference</span>
+                            <span class="ts-badge @GetStatusBadgeClass(cmd.Statut)">@cmd.Statut</span>
+                        </div>
+                        <div class="small text-muted ts-tabular">
+                            Passée le @cmd.DateCommande.ToLocalTime().ToString("dd/MM/yyyy à HH:mm") — Livraison à @cmd.Ville (@cmd.ModePaiement)
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fs-5 fw-bold ts-tabular me-2">@cmd.Total.ToString("N2")&nbsp;DH</span>
+                        <a asp-controller="Shop" asp-action="OrderConfirmation" asp-route-id="@cmd.Id" class="btn btn-ts-outline btn-sm">Facture &amp; suivi</a>
+                        @if (cmd.Statut == OrderStatuses.EnAttente)
+                        {
+                            <form asp-controller="Account" asp-action="CancelOrder" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@cmd.Id" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Annuler</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+
+                <div class="pt-3 d-flex flex-column gap-2">
+                    @foreach (var ligne in cmd.Lignes)
+                    {
+                        <div class="d-flex align-items-center justify-content-between small">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge text-bg-light border text-dark ts-tabular">@ligne.Quantite &times;</span>
+                                @if (ligne.Produit is not null)
+                                {
+                                    <a asp-controller="Shop" asp-action="Details" asp-route-id="@ligne.ProduitId" class="text-dark fw-medium text-decoration-none">@ligne.Produit.Nom</a>
+                                }
+                                else
+                                {
+                                    <span>Produit</span>
+                                }
+                            </div>
+                            <span class="ts-tabular fw-semibold">@ligne.SousTotal.ToString("N2")&nbsp;DH</span>
+                        </div>
+                    }
+                </div>
+            </article>
+        }
+    </div>
+}

@@ -1,0 +1,163 @@
+@model OrderConfirmationViewModel
+@{
+    Layout = "_ShopLayout";
+    var cmd = Model.Commande;
+    ViewData["Title"] = $"Commande {cmd.Reference}";
+    ViewData["ShowCartButton"] = false;
+
+    string GetStatusBadgeClass(string statut) => statut switch
+    {
+        OrderStatuses.Validee => "ts-badge-status-valid",
+        OrderStatuses.Expediee => "ts-badge-status-shipped",
+        OrderStatuses.Livree => "ts-badge-status-delivered",
+        OrderStatuses.Annulee => "ts-badge-status-cancelled",
+        _ => "ts-badge-status-pending"
+    };
+
+    var stepIndex = cmd.Statut switch
+    {
+        OrderStatuses.EnAttente => 0,
+        OrderStatuses.Validee => 1,
+        OrderStatuses.Expediee => 2,
+        OrderStatuses.Livree => 3,
+        _ => -1
+    };
+    var steps = new[] { "En attente", "Validée", "Expédiée", "Livrée" };
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 no-print">
+            <div class="d-flex gap-2">
+                @if (Model.IsAdminView)
+                {
+                    <a asp-controller="Admin" asp-action="Orders" class="btn btn-ts-outline btn-sm">Retour aux commandes Admin</a>
+                }
+                else
+                {
+                    <a asp-controller="Account" asp-action="Orders" class="btn btn-ts-outline btn-sm">Mes commandes</a>
+                    <a asp-controller="Shop" asp-action="Catalog" class="btn btn-ts-outline btn-sm">Continuer mes achats</a>
+                }
+            </div>
+            <button type="button" class="btn btn-ts-primary btn-sm" onclick="window.print()">Imprimer la facture</button>
+        </div>
+
+        <!-- Suivi visuel de commande -->
+        <div class="ts-surface p-3 p-md-4 mb-3 no-print">
+            <div class="small fw-semibold text-muted mb-2">Suivi de votre commande</div>
+            @if (cmd.Statut == OrderStatuses.Annulee)
+            {
+                <div class="alert alert-danger py-2 mb-0 small">
+                    Cette commande a été annulée. Les articles ont été automatiquement remis en stock.
+                </div>
+            }
+            else
+            {
+                <div class="ts-order-stepper">
+                    @for (var i = 0; i < steps.Length; i++)
+                    {
+                        var cls = i < stepIndex ? "is-done" : (i == stepIndex ? "is-current" : "");
+                        <div class="ts-step-node @cls">
+                            @(i < stepIndex ? "✓ " : "")@steps[i]
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- Feuille Facture / Bon de commande -->
+        <article class="ts-surface ts-receipt-sheet p-4 p-md-5">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-4 border-bottom">
+                <div>
+                    <div class="fw-bold fs-4 mb-1" translate="no">KOVA Maroc</div>
+                    <div class="small text-muted">Facture &amp; bon de commande officiel</div>
+                    <div class="small text-muted">Technopark Casablanca — support@kova.ma</div>
+                </div>
+                <div class="text-md-end">
+                    <div class="fw-bold fs-5 ts-tabular">@cmd.Reference</div>
+                    <div class="small text-muted ts-tabular mb-2">Émise le @cmd.DateCommande.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")</div>
+                    <span class="ts-badge @GetStatusBadgeClass(cmd.Statut)">@cmd.Statut</span>
+                </div>
+            </div>
+
+            <div class="row g-4 py-4 border-bottom small">
+                <div class="col-md-6">
+                    <div class="fw-semibold text-dark mb-1">Client &amp; Livraison</div>
+                    <div class="fw-medium">@cmd.Utilisateur?.Nom</div>
+                    <div class="text-muted">@cmd.Utilisateur?.Email</div>
+                    <div class="mt-1">@cmd.AdresseLivraison, @cmd.Ville</div>
+                    <div class="text-muted ts-tabular">Tél. : @cmd.Telephone</div>
+                    @if (!string.IsNullOrWhiteSpace(cmd.NotesClient))
+                    {
+                        <div class="text-muted mt-1">Note : @cmd.NotesClient</div>
+                    }
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <div class="fw-semibold text-dark mb-1">Règlement &amp; Expédition</div>
+                    <div>@cmd.ModePaiement</div>
+                    <div class="text-muted mt-1">
+                        Livraison : @(cmd.FraisLivraison == 0 ? "Gratuite" : $"{cmd.FraisLivraison:N2} DH")
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(cmd.CodePromoUtilise))
+                    {
+                        <div class="text-success mt-1">Code promo appliqué : <strong translate="no">@cmd.CodePromoUtilise</strong></div>
+                    }
+                </div>
+            </div>
+
+            <div class="table-responsive py-3">
+                <table class="table ts-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Article</th>
+                            <th class="text-center">Qté</th>
+                            <th class="text-end">Prix unitaire</th>
+                            <th class="text-end">Sous-total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ligne in cmd.Lignes)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@(ligne.Produit?.Nom ?? "Produit")</div>
+                                    @if (!string.IsNullOrWhiteSpace(ligne.Produit?.Sku))
+                                    {
+                                        <div class="small text-muted">Réf. @ligne.Produit.Sku</div>
+                                    }
+                                </td>
+                                <td class="text-center ts-tabular">@ligne.Quantite</td>
+                                <td class="text-end ts-tabular">@ligne.PrixUnitaire.ToString("N2")&nbsp;DH</td>
+                                <td class="text-end fw-semibold ts-tabular">@ligne.SousTotal.ToString("N2")&nbsp;DH</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="row justify-content-end pt-3 border-top">
+                <div class="col-sm-7 col-md-5 small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Sous-total articles</span>
+                        <span class="ts-tabular">@((cmd.SousTotal > 0 ? cmd.SousTotal : cmd.Total).ToString("N2"))&nbsp;DH</span>
+                    </div>
+                    @if (cmd.Remise > 0)
+                    {
+                        <div class="d-flex justify-content-between mb-1 text-success fw-semibold">
+                            <span>Remise (@cmd.CodePromoUtilise)</span>
+                            <span class="ts-tabular">−@cmd.Remise.ToString("N2")&nbsp;DH</span>
+                        </div>
+                    }
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Frais de livraison</span>
+                        <span class="ts-tabular">@(cmd.FraisLivraison == 0 ? "Gratuite" : $"{cmd.FraisLivraison:N2}\u00A0DH")</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top fs-5 fw-bold">
+                        <span>Total TTC</span>
+                        <span class="ts-tabular">@cmd.Total.ToString("N2")&nbsp;DH</span>
+                    </div>
+                </div>
+            </div>
+        </article>
+    </div>
+</div>

@@ -1,202 +1,321 @@
-﻿using EcomStore.Data;
-using EcomStore.Models;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
-using System.Text.Json;
+using EcomStore.Models;
+using EcomStore.Services;
+using EcomStore.ViewModels;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
-namespace EcomStore.Controllers
+namespace EcomStore.Controllers;
+
+/// <summary>
+/// Contrôleur principal de la boutique : accueil vitrine, catalogue filtré/paginé, fiches produits, avis, panier AJAX, checkout promo et factures.
+/// </summary>
+public class ShopController(
+    IProductService productService,
+    ICartService cartService,
+    IOrderService orderService,
+    IReviewService reviewService,
+    IPromoService promoService,
+    IAuthService authService) : Controller
 {
-    public class ShopController : Controller
+    private readonly IProductService _productService = productService ?? throw new ArgumentNullException(nameof(productService));
+    private readonly ICartService _cartService = cartService ?? throw new ArgumentNullException(nameof(cartService));
+    private readonly IOrderService _orderService = orderService ?? throw new ArgumentNullException(nameof(orderService));
+    private readonly IReviewService _reviewService = reviewService ?? throw new ArgumentNullException(nameof(reviewService));
+    private readonly IPromoService _promoService = promoService ?? throw new ArgumentNullException(nameof(promoService));
+    private readonly IAuthService _authService = authService ?? throw new ArgumentNullException(nameof(authService));
+
+    [HttpGet]
+    public async Task<IActionResult> Index()
     {
-        private readonly AppDbContext _context;
-        private const string PanierKey = "PanierSession";
+        var userId = GetCurrentUserIdOrNull();
+        var cart = await _cartService.GetCartSummaryAsync();
+        var bannerPromo = await _promoService.GetFeaturedBannerPromoAsync();
+        var model = await _productService.GetHomeDataAsync(userId, cart, bannerPromo);
+        return View(model);
+    }
 
-        public ShopController(AppDbContext context)
+    [HttpGet]
+    public async Task<IActionResult> Catalog(
+        string? search = null,
+        string? categorie = null,
+        string? marque = null,
+        decimal? prixMin = null,
+        decimal? prixMax = null,
+        bool enStock = false,
+        bool enPromo = false,
+        string? sort = "recent",
+        int page = 1)
+    {
+        var userId = GetCurrentUserIdOrNull();
+        var cart = await _cartService.GetCartSummaryAsync();
+        var model = await _productService.GetCatalogAsync(
+            search, categorie, marque, prixMin, prixMax, enStock, enPromo, sort, page, userId, cart);
+
+        return View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Details(int id)
+    {
+        var userId = GetCurrentUserIdOrNull();
+        var model = await _productService.GetProductDetailsAsync(id, userId);
+        if (model is null)
         {
-            _context = context;
+            return NotFound();
         }
 
-        private List<PanierItem> GetPanier()
+        return View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> SearchSuggest(string? q = null)
+    {
+        var items = await _productService.SearchSuggestionsAsync(q);
+        return Json(new { items });
+    }
+
+    [Authorize]
+    [HttpPost]
+    public async Task<IActionResult> AjouterAvis(ReviewFormViewModel model)
+    {
+        if (!TryGetCurrentUserId(out var userId))
         {
-            var data = HttpContext.Session.GetString(PanierKey);
-            return string.IsNullOrEmpty(data)
-                ? new List<PanierItem>()
-                : JsonSerializer.Deserialize<List<PanierItem>>(data) ?? new List<PanierItem>();
+            return RedirectToAction("Login", "Auth");
         }
 
-        private void SavePanier(List<PanierItem> panier)
+        if (!ModelState.IsValid)
         {
-            HttpContext.Session.SetString(PanierKey, JsonSerializer.Serialize(panier));
+            TempData["Error"] = ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault() ?? "Veuillez remplir correctement votre avis.";
+            return RedirectToAction(nameof(Details), new { id = model.ProduitId });
         }
 
-        public async Task<IActionResult> Index(string? search, string? categorie)
+        var result = await _reviewService.AddOrUpdateReviewAsync(userId, model);
+        TempData[result.Success ? "Success" : "Error"] = result.Message;
+        return RedirectToAction(nameof(Details), new { id = model.ProduitId });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Cart()
+    {
+        var cart = await _cartService.GetCartSummaryAsync();
+        return View(cart);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetCart()
+    {
+        var cart = await _cartService.GetCartSummaryAsync();
+        return Json(new { success = true, cart });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> AjouterAuPanier(int produitId, int quantite = 1)
+    {
+        var result = await _cartService.AddItemAsync(produitId, quantite);
+
+        if (IsAjaxRequest())
         {
-            var query = _context.Produits.AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                query = query.Where(p => p.Nom.Contains(search) || p.Description.Contains(search));
-            }
-
-            if (!string.IsNullOrWhiteSpace(categorie))
-            {
-                query = query.Where(p => p.Categorie == categorie);
-            }
-
-            var produits = await query.OrderByDescending(p => p.Id).ToListAsync();
-            var panier = GetPanier();
-
-            ViewBag.Categories = await _context.Produits.Select(p => p.Categorie).Distinct().ToListAsync();
-            ViewBag.Search = search;
-            ViewBag.SelectedCategorie = categorie;
-            ViewBag.Panier = panier;
-            ViewBag.TotalPanier = panier.Sum(i => i.SousTotal);
-            ViewBag.NbArticlesPanier = panier.Sum(i => i.Quantite);
-
-            if (User.Identity?.IsAuthenticated == true)
-            {
-                var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-                ViewBag.MesCommandes = await _context.Commandes
-                    .Where(c => c.UtilisateurId == userId)
-                    .Include(c => c.Lignes)
-                    .ThenInclude(l => l.Produit)
-                    .OrderByDescending(c => c.DateCommande)
-                    .ToListAsync();
-            }
-
-            return View(produits);
+            return Json(new { success = result.Success, message = result.Message, cart = result.Data });
         }
 
-        [HttpPost]
-        public async Task<IActionResult> AjouterAuPanier(int produitId)
+        TempData[result.Success ? "Success" : "Error"] = result.Message;
+        var referer = Request.Headers.Referer.ToString();
+        if (!string.IsNullOrWhiteSpace(referer) && Uri.TryCreate(referer, UriKind.Absolute, out var uri) && Url.IsLocalUrl(uri.PathAndQuery))
         {
-            var produit = await _context.Produits.FindAsync(produitId);
-            if (produit == null || produit.Stock <= 0)
+            return LocalRedirect(uri.PathAndQuery);
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> BuyNow(int produitId, int quantite = 1)
+    {
+        var result = await _cartService.AddItemAsync(produitId, quantite);
+        if (!result.Success)
+        {
+            TempData["Error"] = result.Message;
+            return RedirectToAction(nameof(Details), new { id = produitId });
+        }
+
+        return RedirectToAction(nameof(Checkout));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> ModifierQuantite(int produitId, int delta)
+    {
+        var result = await _cartService.UpdateQuantityAsync(produitId, delta);
+
+        if (IsAjaxRequest())
+        {
+            return Json(new { success = result.Success, message = result.Message, cart = result.Data });
+        }
+
+        if (!result.Success && !string.IsNullOrEmpty(result.Message))
+        {
+            TempData["Error"] = result.Message;
+        }
+        return RedirectToAction(nameof(Cart));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> RetirerDuPanier(int produitId)
+    {
+        var result = await _cartService.RemoveItemAsync(produitId);
+
+        if (IsAjaxRequest())
+        {
+            return Json(new { success = result.Success, message = result.Message, cart = result.Data });
+        }
+
+        TempData["Success"] = result.Message;
+        return RedirectToAction(nameof(Cart));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> AppliquerCodePromo(string? code)
+    {
+        var cart = await _cartService.GetCartSummaryAsync();
+        if (cart.Items.Count == 0)
+        {
+            return Json(new { valid = false, message = "Votre panier est vide." });
+        }
+
+        var eval = await _promoService.EvaluateAsync(code, cart.TotalAmount);
+        var net = Math.Max(0m, cart.TotalAmount - eval.DiscountAmount);
+        var shipping = net >= Commande.SeuilLivraisonGratuite ? 0m : Commande.FraisLivraisonStandard;
+
+        return Json(new
+        {
+            valid = eval.IsValid,
+            message = eval.Message,
+            code = eval.Promo?.Code ?? string.Empty,
+            discountAmount = eval.DiscountAmount,
+            shippingFee = shipping,
+            finalTotal = net + shipping
+        });
+    }
+
+    [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> Checkout()
+    {
+        var cart = await _cartService.GetCartSummaryAsync();
+        if (cart.Items.Count == 0)
+        {
+            TempData["Error"] = "Votre panier est vide. Ajoutez des articles avant de commander.";
+            return RedirectToAction(nameof(Catalog));
+        }
+
+        var model = new CheckoutViewModel
+        {
+            Panier = cart
+        };
+
+        if (TryGetCurrentUserId(out var userId))
+        {
+            var user = await _authService.GetByIdAsync(userId);
+            if (user is not null)
             {
-                TempData["Error"] = "Produit indisponible en stock.";
-                return RedirectToAction("Index");
+                model.AdresseLivraison = user.AdresseParDefaut;
+                model.Ville = string.IsNullOrWhiteSpace(user.VilleParDefaut) ? "Casablanca" : user.VilleParDefaut;
+                model.Telephone = user.Telephone;
             }
+        }
 
-            var panier = GetPanier();
-            var item = panier.FirstOrDefault(i => i.ProduitId == produitId);
+        return View(model);
+    }
 
-            if (item != null)
+    [Authorize]
+    [HttpPost]
+    public async Task<IActionResult> Checkout(CheckoutViewModel model)
+    {
+        var cart = await _cartService.GetCartSummaryAsync();
+        model.Panier = cart;
+
+        if (cart.Items.Count == 0)
+        {
+            TempData["Error"] = "Votre panier est vide.";
+            return RedirectToAction(nameof(Catalog));
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.CodePromo))
+        {
+            var eval = await _promoService.EvaluateAsync(model.CodePromo, cart.TotalAmount);
+            if (eval.IsValid)
             {
-                if (item.Quantite < produit.Stock)
-                    item.Quantite++;
-                else
-                    TempData["Error"] = "Stock maximum atteint pour ce produit.";
+                model.RemiseEstimee = eval.DiscountAmount;
+                model.PromoMessage = eval.Message;
             }
             else
             {
-                panier.Add(new PanierItem
-                {
-                    ProduitId = produit.Id,
-                    Nom = produit.Nom,
-                    Prix = produit.Prix,
-                    Quantite = 1,
-                    ImageUrl = produit.ImageUrl
-                });
+                ModelState.AddModelError(nameof(model.CodePromo), eval.Message);
             }
-
-            SavePanier(panier);
-            if (TempData["Error"] == null)
-                TempData["Success"] = $"\"{produit.Nom}\" ajouté au panier !";
-
-            return RedirectToAction("Index");
         }
 
-        [HttpPost]
-        public async Task<IActionResult> ModifierQuantite(int produitId, int delta)
+        if (!CheckoutViewModel.ModesPaiement.Contains(model.ModePaiement, StringComparer.Ordinal))
         {
-            var panier = GetPanier();
-            var item = panier.FirstOrDefault(i => i.ProduitId == produitId);
-
-            if (item != null)
-            {
-                var produit = await _context.Produits.FindAsync(produitId);
-                var nouvelleQte = item.Quantite + delta;
-
-                if (nouvelleQte <= 0)
-                    panier.Remove(item);
-                else if (produit != null && nouvelleQte <= produit.Stock)
-                    item.Quantite = nouvelleQte;
-                else
-                    TempData["Error"] = "Stock insuffisant.";
-
-                SavePanier(panier);
-            }
-
-            return RedirectToAction("Index");
+            ModelState.AddModelError(nameof(model.ModePaiement), "Mode de paiement non reconnu.");
         }
 
-        [HttpPost]
-        public IActionResult RetirerDuPanier(int produitId)
+        if (!ModelState.IsValid)
         {
-            var panier = GetPanier();
-            panier.RemoveAll(i => i.ProduitId == produitId);
-            SavePanier(panier);
-            return RedirectToAction("Index");
+            return View(model);
         }
 
-        [HttpPost]
-        public async Task<IActionResult> ValiderCommande()
+        if (!TryGetCurrentUserId(out var userId))
         {
-            if (User.Identity?.IsAuthenticated != true)
-            {
-                TempData["Error"] = "Veuillez vous connecter pour confirmer votre commande.";
-                return RedirectToAction("Login", "Auth");
-            }
-
-            var panier = GetPanier();
-            if (!panier.Any())
-            {
-                TempData["Error"] = "Votre panier est vide.";
-                return RedirectToAction("Index");
-            }
-
-            var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-
-            // Vérification du stock
-            foreach (var item in panier)
-            {
-                var prod = await _context.Produits.FindAsync(item.ProduitId);
-                if (prod == null || prod.Stock < item.Quantite)
-                {
-                    TempData["Error"] = $"Stock insuffisant pour {item.Nom}.";
-                    return RedirectToAction("Index");
-                }
-            }
-
-            var commande = new Commande
-            {
-                UtilisateurId = userId,
-                DateCommande = DateTime.Now,
-                Total = panier.Sum(i => i.SousTotal),
-                Statut = "En attente",
-                Lignes = new List<LigneCommande>()
-            };
-
-            foreach (var item in panier)
-            {
-                var prod = await _context.Produits.FindAsync(item.ProduitId);
-                prod!.Stock -= item.Quantite;
-
-                commande.Lignes.Add(new LigneCommande
-                {
-                    ProduitId = item.ProduitId,
-                    Quantite = item.Quantite,
-                    PrixUnitaire = item.Prix
-                });
-            }
-
-            _context.Commandes.Add(commande);
-            await _context.SaveChangesAsync();
-
-            HttpContext.Session.Remove(PanierKey);
-            TempData["Success"] = $"Commande #{commande.Id} confirmée avec succès !";
-            return RedirectToAction("Index");
+            return RedirectToAction("Login", "Auth", new { returnUrl = Url.Action(nameof(Checkout)) });
         }
+
+        var result = await _orderService.CreateOrderFromCartAsync(userId, model);
+        if (!result.Success || result.Data is null)
+        {
+            ModelState.AddModelError(string.Empty, result.Message ?? "Impossible de finaliser votre commande.");
+            model.Panier = await _cartService.GetCartSummaryAsync();
+            return View(model);
+        }
+
+        TempData["Success"] = result.Message;
+        return RedirectToAction(nameof(OrderConfirmation), new { id = result.Data.Id });
     }
+
+    [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> OrderConfirmation(int id)
+    {
+        var commande = await _orderService.GetOrderByIdAsync(id);
+        if (commande is null)
+        {
+            return NotFound();
+        }
+
+        // Protection anti-IDOR (OWASP A01)
+        if (!TryGetCurrentUserId(out var userId) || (commande.UtilisateurId != userId && !User.IsInRole("Admin")))
+        {
+            return RedirectToAction("AccessDenied", "Auth");
+        }
+
+        return View(new OrderConfirmationViewModel
+        {
+            Commande = commande,
+            IsAdminView = User.IsInRole("Admin") && commande.UtilisateurId != userId
+        });
+    }
+
+    private bool IsAjaxRequest() =>
+        string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) ||
+        Request.Headers.Accept.ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+
+    private bool TryGetCurrentUserId(out int userId)
+    {
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(claim, out userId);
+    }
+
+    private int? GetCurrentUserIdOrNull() =>
+        TryGetCurrentUserId(out var id) ? id : null;
 }

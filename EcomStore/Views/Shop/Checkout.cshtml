@@ -1,0 +1,180 @@
+@model CheckoutViewModel
+@{
+    Layout = "_ShopLayout";
+    ViewData["Title"] = "Finaliser la commande";
+    ViewData["CartSummary"] = Model.Panier;
+    ViewData["ShowCartButton"] = false;
+}
+
+<!-- Étapes Checkout -->
+<div class="row g-2 mb-4 small text-center">
+    <div class="col-4">
+        <a asp-controller="Shop" asp-action="Cart" class="ts-step-node is-done d-block text-decoration-none">1. Panier</a>
+    </div>
+    <div class="col-4">
+        <div class="ts-step-node is-current">2. Livraison &amp; Paiement</div>
+    </div>
+    <div class="col-4">
+        <div class="ts-step-node">3. Confirmation</div>
+    </div>
+</div>
+
+<div class="mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Finaliser votre commande</h1>
+        <p class="text-muted small mb-0">Renseignez vos coordonnées de livraison, appliquez un code promo et confirmez.</p>
+    </div>
+    <a asp-controller="Shop" asp-action="Cart" class="btn btn-ts-outline btn-sm">Modifier mon panier</a>
+</div>
+
+<form asp-controller="Shop" asp-action="Checkout" method="post" novalidate>
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-7">
+            <div class="ts-surface p-4 mb-4">
+                <h2 class="h5 fw-bold mb-3">Coordonnées de livraison</h2>
+
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 px-3 small" role="alert"></div>
+
+                <div class="mb-3">
+                    <label asp-for="AdresseLivraison" class="form-label small fw-semibold"></label>
+                    <input asp-for="AdresseLivraison"
+                           type="text"
+                           class="form-control"
+                           autocomplete="street-address"
+                           placeholder="ex : 42 Boulevard d'Anfa, Appt 8…"
+                           required />
+                    <span asp-validation-for="AdresseLivraison" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="Ville" class="form-label small fw-semibold"></label>
+                        <select asp-for="Ville" class="form-select" autocomplete="address-level2" required>
+                            @foreach (var ville in CheckoutViewModel.VillesMaroc)
+                            {
+                                <option value="@ville">@ville</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Ville" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Telephone" class="form-label small fw-semibold"></label>
+                        <input asp-for="Telephone"
+                               type="tel"
+                               inputmode="tel"
+                               class="form-control"
+                               autocomplete="tel"
+                               spellcheck="false"
+                               placeholder="ex : 0661248910…"
+                               required />
+                        <span asp-validation-for="Telephone" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="mb-0">
+                    <label asp-for="NotesClient" class="form-label small fw-semibold"></label>
+                    <textarea asp-for="NotesClient" class="form-control" rows="2" placeholder="Digicode, créneau souhaité, remarque pour le livreur…"></textarea>
+                </div>
+            </div>
+
+            <div class="ts-surface p-4">
+                <h2 class="h5 fw-bold mb-3">Mode de paiement</h2>
+                <fieldset>
+                    <legend class="visually-hidden">Choisir un mode de paiement</legend>
+                    <div class="d-flex flex-column gap-2">
+                        @for (var idx = 0; idx < CheckoutViewModel.ModesPaiement.Length; idx++)
+                        {
+                            var mode = CheckoutViewModel.ModesPaiement[idx];
+                            var radioId = $"paymentMode_{idx}";
+                            <label class="ts-payment-option" for="@radioId">
+                                <input id="@radioId"
+                                       type="radio"
+                                       name="ModePaiement"
+                                       value="@mode"
+                                       checked="@(Model.ModePaiement == mode)" />
+                                <span>
+                                    <span class="d-block fw-semibold small text-dark">@mode</span>
+                                    <span class="d-block small text-muted">
+                                        @(idx == 0
+                                            ? "Réglez en espèces ou par TPE directement à la réception de votre colis."
+                                            : "Simulation de paiement carte bancaire marocaine CMI (aucune donnée réelle requise).")
+                                    </span>
+                                </span>
+                            </label>
+                        }
+                    </div>
+                    <span asp-validation-for="ModePaiement" class="text-danger small"></span>
+                </fieldset>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <aside class="ts-surface p-4" aria-label="Récapitulatif de la commande">
+                <h2 class="h5 fw-bold mb-3">Récapitulatif (@Model.Panier.TotalItems article@(Model.Panier.TotalItems > 1 ? "s" : ""))</h2>
+
+                <div class="d-flex flex-column gap-3 mb-3">
+                    @foreach (var item in Model.Panier.Items)
+                    {
+                        <div class="d-flex align-items-center gap-3">
+                            <img src="@item.ImageUrl" alt="@item.Nom" width="54" height="54" class="ts-cart-thumb" style="width: 54px; height: 54px;" onerror="this.onerror=null;this.src='/images/placeholder-product.svg';" />
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="fw-semibold small text-truncate">@item.Nom</div>
+                                <div class="small text-muted ts-tabular">@item.Quantite &times; @item.Prix.ToString("N2")&nbsp;DH</div>
+                            </div>
+                            <div class="fw-bold small ts-tabular">@item.SousTotal.ToString("N2")&nbsp;DH</div>
+                        </div>
+                    }
+                </div>
+
+                <!-- Code Promo AJAX -->
+                <div class="border-top pt-3 mb-3">
+                    <label asp-for="CodePromo" class="form-label small fw-semibold">Code promotionnel</label>
+                    <div class="input-group input-group-sm">
+                        <input asp-for="CodePromo"
+                               id="CodePromo"
+                               type="text"
+                               class="form-control text-uppercase"
+                               autocomplete="off"
+                               spellcheck="false"
+                               placeholder="ex : TECH10…" />
+                        <button type="button" id="applyPromoBtn" class="btn btn-ts-outline">Appliquer</button>
+                    </div>
+                    <span asp-validation-for="CodePromo" class="text-danger small"></span>
+                    <div id="promoFeedback" class="small mt-2 @(Model.RemiseEstimee > 0 ? "text-success fw-semibold" : "text-muted")">
+                        @(Model.PromoMessage ?? "Codes actifs : TECH10 (−10 %), BIENVENUE15 (−15 % dès 1 200 DH)")
+                    </div>
+                </div>
+
+                <!-- Totaux -->
+                <div class="border-top pt-3">
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span class="text-muted">Sous-total</span>
+                        <span class="ts-tabular">@Model.Panier.TotalAmount.ToString("N2")&nbsp;DH</span>
+                    </div>
+
+                    <div id="checkoutDiscountRow" class="d-flex justify-content-between small mb-2 text-success fw-semibold @(Model.RemiseEstimee > 0 ? "" : "d-none")">
+                        <span>Remise code promo</span>
+                        <span id="checkoutDiscountVal" class="ts-tabular">−@Model.RemiseEstimee.ToString("N2")&nbsp;DH</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between small mb-3">
+                        <span class="text-muted">Livraison standard</span>
+                        <span id="checkoutShippingVal" class="@(Model.FraisLivraisonFinaux == 0 ? "fw-semibold text-success" : "ts-tabular")">
+                            @(Model.FraisLivraisonFinaux == 0 ? "Gratuite" : $"{Model.FraisLivraisonFinaux:N2}\u00A0DH")
+                        </span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center border-top pt-3 mb-4">
+                        <span class="fw-bold">Total TTC</span>
+                        <span id="checkoutFinalVal" class="fs-4 fw-bold ts-tabular">@Model.TotalFinal.ToString("N2")&nbsp;DH</span>
+                    </div>
+
+                    <button type="submit" class="btn btn-ts-primary w-100 py-2">
+                        Confirmer la commande (<span id="checkoutSubmitTotal" class="ts-tabular">@Model.TotalFinal.ToString("N2")&nbsp;DH</span>)
+                    </button>
+                </div>
+            </aside>
+        </div>
+    </div>
+</form>

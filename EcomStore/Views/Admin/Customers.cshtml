@@ -1,0 +1,49 @@
+@model AdminCustomersViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Clients & Utilisateurs";
+}
+
+<section class="ts-surface overflow-hidden">
+    <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="small text-muted ts-tabular">@Model.Clients.Count compte@(Model.Clients.Count > 1 ? "s" : "") enregistré@(Model.Clients.Count > 1 ? "s" : "")</div>
+        <form asp-controller="Admin" asp-action="Customers" method="get" class="d-flex gap-2">
+            <label for="adminCustomerSearch" class="visually-hidden">Rechercher un client</label>
+            <input id="adminCustomerSearch" type="search" name="search" value="@Model.Search" class="form-control form-control-sm" style="width: 240px;" autocomplete="off" placeholder="Nom, email, ville…" />
+            <button type="submit" class="btn btn-ts-outline btn-sm">Filtrer</button>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table ts-table mb-0 small">
+            <thead>
+                <tr>
+                    <th>Utilisateur</th>
+                    <th>Rôle</th>
+                    <th>Ville &amp; Téléphone</th>
+                    <th class="text-center">Commandes</th>
+                    <th class="text-end">Total dépensé</th>
+                    <th class="text-end">Inscription</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Model.Clients)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-semibold text-dark">@c.Nom</div>
+                            <div class="text-muted">@c.Email</div>
+                        </td>
+                        <td>
+                            <span class="badge @(c.Role == "Admin" ? "text-bg-dark" : "text-bg-light border text-dark")">@c.Role</span>
+                        </td>
+                        <td class="text-muted">@(string.IsNullOrWhiteSpace(c.Ville) ? "—" : c.Ville) @(string.IsNullOrWhiteSpace(c.Telephone) ? "" : $"({c.Telephone})")</td>
+                        <td class="text-center fw-bold ts-tabular">@c.NbCommandes</td>
+                        <td class="text-end fw-bold ts-tabular">@c.TotalDepense.ToString("N2")&nbsp;DH</td>
+                        <td class="text-end text-muted ts-tabular">@c.DateCreation.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

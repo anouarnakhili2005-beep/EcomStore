@@ -1,0 +1,143 @@
+@model CartSummaryDto
+@{
+    Layout = "_ShopLayout";
+    ViewData["Title"] = "Mon panier";
+    ViewData["CartSummary"] = Model;
+    ViewData["ShowCartButton"] = false;
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Mon panier (@Model.TotalItems article@(Model.TotalItems > 1 ? "s" : ""))</h1>
+        <p class="text-muted small mb-0">Vérifiez vos quantités avant de renseigner la livraison et votre code promo.</p>
+    </div>
+    <a asp-controller="Shop" asp-action="Catalog" class="btn btn-ts-outline btn-sm">Continuer mes achats</a>
+</div>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="ts-surface p-5 text-center">
+        <h2 class="h5 fw-bold mb-2">Votre panier est actuellement vide</h2>
+        <p class="text-muted small mb-4">Explorez nos catégories pour équiper votre poste de travail.</p>
+        <a asp-controller="Shop" asp-action="Catalog" class="btn btn-ts-primary">Découvrir le catalogue</a>
+    </div>
+}
+else
+{
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-8">
+            <div class="ts-shipping-meter mb-3">
+                <div class="small mb-2">
+                    @if (Model.RemainingForFreeShipping <= 0)
+                    {
+                        <span class="text-success fw-semibold">Félicitations ! Vous bénéficiez de la livraison standard gratuite.</span>
+                    }
+                    else
+                    {
+                        <text>Ajoutez encore <strong class="ts-tabular">@Model.RemainingForFreeShipping.ToString("N2")&nbsp;DH</strong> pour profiter de la livraison gratuite.</text>
+                    }
+                </div>
+                <div class="progress" style="height: 7px;">
+                    <div class="progress-bar @(Model.RemainingForFreeShipping <= 0 ? "bg-success" : "bg-primary")" style="width: @Model.FreeShippingProgressPercent%;"></div>
+                </div>
+            </div>
+
+            <div class="ts-surface overflow-hidden">
+                <div class="table-responsive">
+                    <table class="table ts-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Produit</th>
+                                <th class="text-end">Prix unitaire</th>
+                                <th class="text-center">Quantité</th>
+                                <th class="text-end">Sous-total</th>
+                                <th class="text-end">Retirer</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Items)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-3">
+                                            <a asp-controller="Shop" asp-action="Details" asp-route-id="@item.ProduitId">
+                                                <img src="@item.ImageUrl" alt="@item.Nom" width="60" height="60" class="ts-cart-thumb" style="width: 60px; height: 60px;" onerror="this.onerror=null;this.src='/images/placeholder-product.svg';" />
+                                            </a>
+                                            <div>
+                                                <div class="small text-primary fw-semibold">@item.Marque</div>
+                                                <a asp-controller="Shop" asp-action="Details" asp-route-id="@item.ProduitId" class="fw-semibold text-dark text-decoration-none">@item.Nom</a>
+                                                <div class="small text-muted ts-tabular">Stock disponible : @item.StockDisponible</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="text-end ts-tabular">
+                                        @if (item.PrixAncien.HasValue && item.PrixAncien.Value > item.Prix)
+                                        {
+                                            <div class="ts-price-old">@item.PrixAncien.Value.ToString("N2")&nbsp;DH</div>
+                                        }
+                                        <span class="fw-semibold">@item.Prix.ToString("N2")&nbsp;DH</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="d-inline-flex align-items-center ts-qty-group">
+                                            <form asp-controller="Shop" asp-action="ModifierQuantite" method="post" class="d-inline">
+                                                <input type="hidden" name="produitId" value="@item.ProduitId" />
+                                                <input type="hidden" name="delta" value="-1" />
+                                                <button type="submit" class="ts-qty-btn" aria-label="Diminuer la quantité de @item.Nom">−</button>
+                                            </form>
+                                            <span class="ts-qty-val">@item.Quantite</span>
+                                            <form asp-controller="Shop" asp-action="ModifierQuantite" method="post" class="d-inline">
+                                                <input type="hidden" name="produitId" value="@item.ProduitId" />
+                                                <input type="hidden" name="delta" value="1" />
+                                                <button type="submit" class="ts-qty-btn" aria-label="Augmenter la quantité de @item.Nom">+</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                    <td class="text-end fw-bold ts-tabular">@item.SousTotal.ToString("N2")&nbsp;DH</td>
+                                    <td class="text-end">
+                                        <form asp-controller="Shop" asp-action="RetirerDuPanier" method="post" class="d-inline">
+                                            <input type="hidden" name="produitId" value="@item.ProduitId" />
+                                            <button type="submit" class="btn btn-sm text-danger" aria-label="Retirer @item.Nom">Supprimer</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <aside class="ts-surface p-4">
+                <h2 class="h5 fw-bold mb-3">Résumé</h2>
+                <div class="d-flex justify-content-between small mb-2">
+                    <span class="text-muted">Sous-total</span>
+                    <span class="ts-tabular">@Model.TotalAmount.ToString("N2")&nbsp;DH</span>
+                </div>
+                <div class="d-flex justify-content-between small mb-3">
+                    <span class="text-muted">Livraison standard</span>
+                    @if (Model.ShippingFee == 0)
+                    {
+                        <span class="fw-semibold text-success">Gratuite</span>
+                    }
+                    else
+                    {
+                        <span class="ts-tabular">@Model.ShippingFee.ToString("N2")&nbsp;DH</span>
+                    }
+                </div>
+                <div class="d-flex justify-content-between align-items-center border-top pt-3 mb-4">
+                    <span class="fw-bold">Total TTC estimé</span>
+                    <span class="fs-4 fw-bold ts-tabular">@Model.EstimatedTotal.ToString("N2")&nbsp;DH</span>
+                </div>
+
+                <a asp-controller="Shop" asp-action="Checkout" class="btn btn-ts-primary w-100 py-2 mb-3">
+                    Passer la commande
+                </a>
+
+                <div class="p-3 rounded-3 small text-muted" style="background: var(--kova-stage);">
+                    Vous avez un code promo (<strong translate="no">TECH10</strong>, <strong translate="no">BIENVENUE15</strong>) ? Appliquez-le à l'étape suivante !
+                </div>
+            </aside>
+        </div>
+    </div>
+}

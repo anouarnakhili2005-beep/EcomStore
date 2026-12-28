@@ -1,0 +1,144 @@
+@{
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
+    var nbEnAttente = ViewData["NbEnAttente"] as int? ?? 0;
+}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F8F9FB" />
+    <title>KOVA Admin — @ViewData["Title"]</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/techstore.css" asp-append-version="true" />
+</head>
+<body class="kova-admin-body">
+    <a class="ts-skip-link" href="#admin-main-content">Aller au contenu principal</a>
+
+    <div class="ts-admin-shell">
+        <!-- Menu lateral administration -->
+        <aside class="ts-admin-sidebar d-none d-lg-flex p-3" aria-label="Navigation administration">
+            <div class="d-flex align-items-center justify-content-between px-2 py-2 mb-4">
+                <a asp-controller="Admin" asp-action="Index" class="kova-brand" style="font-size: 1.05rem;" translate="no">
+                    <span class="kova-brand-mark" style="width: 28px; height: 28px;" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M8 5v14M8 12l7-7M11.5 9.5 16.5 19"></path>
+                        </svg>
+                    </span>
+                    <span>KOVA</span>
+                </a>
+                <span class="badge rounded-pill text-bg-light border text-muted fw-medium">Admin</span>
+            </div>
+
+            <nav class="d-flex flex-column gap-1 flex-grow-1">
+                <a asp-controller="Admin" asp-action="Index" class="ts-admin-nav-link @(currentAction == "Index" ? "is-active" : "")">
+                    <span>Tableau de bord</span>
+                </a>
+                <a asp-controller="Admin" asp-action="Products" class="ts-admin-nav-link @(currentAction == "Products" ? "is-active" : "")">
+                    <span>Produits &amp; Stock</span>
+                </a>
+                <a asp-controller="Admin" asp-action="Categories" class="ts-admin-nav-link @(currentAction == "Categories" ? "is-active" : "")">
+                    <span>Catégories</span>
+                </a>
+                <a asp-controller="Admin" asp-action="Orders" class="ts-admin-nav-link @(currentAction == "Orders" ? "is-active" : "")">
+                    <span>Commandes</span>
+                    @if (nbEnAttente > 0)
+                    {
+                        <span class="badge rounded-pill text-bg-dark ts-tabular">@nbEnAttente</span>
+                    }
+                </a>
+                <a asp-controller="Admin" asp-action="Customers" class="ts-admin-nav-link @(currentAction == "Customers" ? "is-active" : "")">
+                    <span>Clients</span>
+                </a>
+                <a asp-controller="Admin" asp-action="Promos" class="ts-admin-nav-link @(currentAction == "Promos" ? "is-active" : "")">
+                    <span>Codes promo</span>
+                </a>
+                <a asp-controller="Admin" asp-action="Reviews" class="ts-admin-nav-link @(currentAction == "Reviews" ? "is-active" : "")">
+                    <span>Avis clients</span>
+                </a>
+
+                <hr class="my-3" style="border-color: var(--kova-border);" />
+
+                <a asp-controller="Shop" asp-action="Index" class="ts-admin-nav-link">
+                    <span>Voir la boutique</span>
+                </a>
+            </nav>
+
+            <div class="pt-3 border-top">
+                <div class="small fw-semibold px-2">@User.Identity?.Name</div>
+                <div class="small text-muted px-2 mb-2">Administrateur</div>
+                <form asp-controller="Auth" asp-action="Logout" method="post">
+                    <button type="submit" class="btn btn-ts-outline btn-sm w-100">Déconnexion</button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Menu mobile administration -->
+        <div class="offcanvas offcanvas-start" tabindex="-1" id="adminMobileNav" aria-labelledby="adminMobileNavLabel">
+            <div class="offcanvas-header border-bottom">
+                <h5 class="offcanvas-title fw-bold" id="adminMobileNavLabel" translate="no">KOVA Admin</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le menu"></button>
+            </div>
+            <div class="offcanvas-body d-flex flex-column gap-1">
+                <a asp-controller="Admin" asp-action="Index" class="ts-admin-nav-link @(currentAction == "Index" ? "is-active" : "")">Tableau de bord</a>
+                <a asp-controller="Admin" asp-action="Products" class="ts-admin-nav-link @(currentAction == "Products" ? "is-active" : "")">Produits &amp; Stock</a>
+                <a asp-controller="Admin" asp-action="Categories" class="ts-admin-nav-link @(currentAction == "Categories" ? "is-active" : "")">Catégories</a>
+                <a asp-controller="Admin" asp-action="Orders" class="ts-admin-nav-link @(currentAction == "Orders" ? "is-active" : "")">Commandes</a>
+                <a asp-controller="Admin" asp-action="Customers" class="ts-admin-nav-link @(currentAction == "Customers" ? "is-active" : "")">Clients</a>
+                <a asp-controller="Admin" asp-action="Promos" class="ts-admin-nav-link @(currentAction == "Promos" ? "is-active" : "")">Codes promo</a>
+                <a asp-controller="Admin" asp-action="Reviews" class="ts-admin-nav-link @(currentAction == "Reviews" ? "is-active" : "")">Avis clients</a>
+                <hr class="my-2" />
+                <a asp-controller="Shop" asp-action="Index" class="ts-admin-nav-link">Voir la boutique</a>
+                <form asp-controller="Auth" asp-action="Logout" method="post" class="mt-auto pt-3">
+                    <button type="submit" class="btn btn-ts-outline btn-sm w-100">Déconnexion</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="ts-admin-main">
+            <header class="ts-admin-topbar">
+                <div class="d-flex align-items-center gap-3">
+                    <button type="button" class="btn btn-ts-outline btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#adminMobileNav" aria-label="Ouvrir le menu d'administration">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <line x1="3" y1="18" x2="21" y2="18"></line>
+                        </svg>
+                    </button>
+                    <h1 class="h5 fw-bold mb-0">@ViewData["Title"]</h1>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a asp-controller="Shop" asp-action="Index" class="btn btn-ts-outline btn-sm d-none d-sm-inline-flex">Boutique</a>
+                    @RenderSection("TopbarActions", required: false)
+                </div>
+            </header>
+
+            <main id="admin-main-content" class="p-3 p-lg-4 flex-grow-1">
+                @if (TempData["Success"] is string successMsg)
+                {
+                    <div class="alert alert-success alert-dismissible fade show border-0 rounded-3 mb-4 small" role="status">
+                        @successMsg
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+                    </div>
+                }
+                @if (TempData["Error"] is string errorMsg)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show border-0 rounded-3 mb-4 small" role="alert">
+                        @errorMsg
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+                    </div>
+                }
+
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

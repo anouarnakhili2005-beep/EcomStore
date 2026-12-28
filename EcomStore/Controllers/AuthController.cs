@@ -1,97 +1,148 @@
-﻿using EcomStore.Data;
+using System.Security.Claims;
 using EcomStore.Models;
+using EcomStore.Services;
+using EcomStore.ViewModels;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
-namespace EcomStore.Controllers
+namespace EcomStore.Controllers;
+
+/// <summary>
+/// Gère l'authentification par cookies (connexion, inscription client, déconnexion POST, accès refusé).
+/// </summary>
+public class AuthController(IAuthService authService) : Controller
 {
-    public class AuthController : Controller
+    private readonly IAuthService _authService = authService ?? throw new ArgumentNullException(nameof(authService));
+
+    [HttpGet]
+    public IActionResult Login(string? returnUrl = null, string? tab = "login")
     {
-        private readonly AppDbContext _context;
-
-        public AuthController(AppDbContext context)
+        if (User.Identity?.IsAuthenticated == true)
         {
-            _context = context;
+            return RedirectAfterLogin(User.IsInRole("Admin") ? "Admin" : "Client", returnUrl);
         }
 
-        [HttpGet]
-        public IActionResult Login()
+        var safeReturnUrl = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        var model = new AuthPageViewModel
         {
-            return View();
+            ActiveTab = string.Equals(tab, "register", StringComparison.OrdinalIgnoreCase) ? "register" : "login",
+            ReturnUrl = safeReturnUrl,
+            Login = new LoginViewModel { ReturnUrl = safeReturnUrl },
+            Register = new RegisterViewModel { ReturnUrl = safeReturnUrl }
+        };
+
+        return View(model);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Login([Bind(Prefix = "Login")] LoginViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(BuildPageModel(login: model, activeTab: "login", returnUrl: model.ReturnUrl));
         }
 
-        [HttpPost]
-        public async Task<IActionResult> Login(string email, string motDePasse)
+        var result = await _authService.AuthenticateAsync(model.Email, model.MotDePasse);
+        if (!result.Success || result.Data is null)
         {
-            var hash = DbInitializer.HashPassword(motDePasse ?? "");
-            var user = _context.Utilisateurs.FirstOrDefault(u => u.Email == email && u.MotDePasseHash == hash);
-
-            if (user == null)
-            {
-                ViewBag.Error = "Email ou mot de passe incorrect.";
-                return View();
-            }
-
-            await ConnecterUtilisateur(user);
-
-            if (user.Role == "Admin")
-                return RedirectToAction("Index", "Admin");
-
-            return RedirectToAction("Index", "Shop");
+            return View(BuildPageModel(
+                login: model,
+                activeTab: "login",
+                error: result.Message ?? "Email ou mot de passe incorrect.",
+                returnUrl: model.ReturnUrl));
         }
 
-        [HttpPost]
-        public async Task<IActionResult> Register(string nom, string email, string motDePasse)
+        await SignInUserAsync(result.Data);
+        return RedirectAfterLogin(result.Data.Role, model.ReturnUrl);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Register([Bind(Prefix = "Register")] RegisterViewModel model)
+    {
+        if (!ModelState.IsValid)
         {
-            if (string.IsNullOrWhiteSpace(nom) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(motDePasse))
-            {
-                ViewBag.Error = "Veuillez remplir tous les champs.";
-                return View("Login");
-            }
-
-            if (_context.Utilisateurs.Any(u => u.Email == email))
-            {
-                ViewBag.Error = "Cet email est déjà utilisé.";
-                return View("Login");
-            }
-
-            var nouvelUtilisateur = new Utilisateur
-            {
-                Nom = nom,
-                Email = email,
-                MotDePasseHash = DbInitializer.HashPassword(motDePasse),
-                Role = "Client"
-            };
-
-            _context.Utilisateurs.Add(nouvelUtilisateur);
-            await _context.SaveChangesAsync();
-
-            await ConnecterUtilisateur(nouvelUtilisateur);
-            return RedirectToAction("Index", "Shop");
+            return View("Login", BuildPageModel(register: model, activeTab: "register", returnUrl: model.ReturnUrl));
         }
 
-        public async Task<IActionResult> Logout()
+        var result = await _authService.RegisterClientAsync(model.Nom, model.Email, model.MotDePasse);
+        if (!result.Success || result.Data is null)
         {
-            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return RedirectToAction("Index", "Shop");
+            return View("Login", BuildPageModel(
+                register: model,
+                activeTab: "register",
+                error: result.Message ?? "Impossible de créer votre compte.",
+                returnUrl: model.ReturnUrl));
         }
 
-        private async Task ConnecterUtilisateur(Utilisateur user)
+        await SignInUserAsync(result.Data);
+        TempData["Success"] = $"Bienvenue {result.Data.Nom} ! Votre compte a été créé.";
+        return RedirectAfterLogin(result.Data.Role, model.ReturnUrl);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        TempData["Success"] = "Vous avez été déconnecté.";
+        return RedirectToAction("Index", "Shop");
+    }
+
+    [HttpGet]
+    public IActionResult AccessDenied()
+    {
+        Response.StatusCode = StatusCodes.Status403Forbidden;
+        return View();
+    }
+
+    private async Task SignInUserAsync(Utilisateur user)
+    {
+        var claims = new List<Claim>
         {
-            var claims = new List<Claim>
-            {
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Name, user.Nom),
-                new Claim(ClaimTypes.Email, user.Email),
-                new Claim(ClaimTypes.Role, user.Role)
-            };
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.Nom),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Role, user.Role)
+        };
 
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            var principal = new ClaimsPrincipal(identity);
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var principal = new ClaimsPrincipal(identity);
+        var props = new AuthenticationProperties
+        {
+            IsPersistent = true,
+            IssuedUtc = DateTimeOffset.UtcNow
+        };
 
-            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
+        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, props);
+    }
+
+    private IActionResult RedirectAfterLogin(string role, string? returnUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+        {
+            return LocalRedirect(returnUrl);
         }
+
+        return string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
+            ? RedirectToAction("Index", "Admin")
+            : RedirectToAction("Index", "Shop");
+    }
+
+    private AuthPageViewModel BuildPageModel(
+        LoginViewModel? login = null,
+        RegisterViewModel? register = null,
+        string activeTab = "login",
+        string? error = null,
+        string? returnUrl = null)
+    {
+        var safeReturnUrl = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        return new AuthPageViewModel
+        {
+            Login = login ?? new LoginViewModel { ReturnUrl = safeReturnUrl },
+            Register = register ?? new RegisterViewModel { ReturnUrl = safeReturnUrl },
+            ActiveTab = activeTab,
+            ErrorMessage = error,
+            ReturnUrl = safeReturnUrl
+        };
     }
 }

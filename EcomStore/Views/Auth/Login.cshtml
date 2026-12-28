@@ -1,97 +1,191 @@
-﻿@{
+@model AuthPageViewModel
+@{
     Layout = null;
+    var isRegister = string.Equals(Model.ActiveTab, "register", StringComparison.OrdinalIgnoreCase);
 }
 <!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Connexion - TechStore</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-    <style>
-            body {
-                background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-                min-height: 100vh;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-            }
-            .auth-card {
-                max-width: 430px;
-                width: 100%;
-                border: none;
-                border-radius: 16px;
-                box-shadow: 0 20px 40px rgba(0,0,0,0.4);
-            }
-    </style>
+    <meta name="theme-color" content="#FFFFFF" />
+    <title>Connexion — KOVA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/techstore.css" asp-append-version="true" />
 </head>
 <body>
-    <div class="card auth-card p-4 bg-white">
-        <div class="text-center mb-3">
-            <h3 class="fw-bold text-primary"><i class="fa-solid fa-bolt me-2"></i>TechStore</h3>
-            <p class="text-muted small">Connectez-vous ou créez votre compte client</p>
-        </div>
+    <a class="ts-skip-link" href="#auth-form-panel">Aller au formulaire</a>
 
-        @if (ViewBag.Error != null)
-        {
-            <div class="alert alert-danger py-2 small text-center">@ViewBag.Error</div>
-        }
+    <div class="kova-auth-wrapper">
+        <aside class="kova-auth-aside">
+            <div>
+                <a asp-controller="Shop" asp-action="Index" class="kova-brand" translate="no">
+                    <span class="kova-brand-mark" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M8 5v14M8 12l7-7M11.5 9.5 16.5 19"></path>
+                        </svg>
+                    </span>
+                    <span>KOVA</span>
+                </a>
+            </div>
 
-        <ul class="nav nav-pills nav-fill mb-4 bg-light p-1 rounded" id="authTabs" role="tablist">
-            <li class="nav-item">
-                <button class="nav-link active fw-semibold" data-bs-toggle="pill" data-bs-target="#loginTab" type="button">Connexion</button>
-            </li>
-            <li class="nav-item">
-                <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#registerTab" type="button">Inscription</button>
-            </li>
-        </ul>
-
-        <div class="tab-content">
-            <!-- Formulaire Login -->
-            <div class="tab-pane fade show active" id="loginTab">
-                <form action="/Auth/Login" method="post">
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Email</label>
-                        <input type="email" name="email" class="form-control" placeholder="ex: client@store.ma" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Mot de passe</label>
-                        <input type="password" name="motDePasse" class="form-control" placeholder="••••••••" required />
-                    </div>
-                    <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">Se connecter</button>
-                </form>
-                <div class="mt-3 p-2 bg-light rounded small text-muted">
-                    <div><strong>Admin :</strong> admin@store.ma / Admin123</div>
-                    <div><strong>Client :</strong> client@store.ma / Client123</div>
+            <div class="my-auto py-5">
+                <h1 class="display-6 fw-bold mb-3" style="max-width: 15ch;">L'objet technique, sans superflu.</h1>
+                <p class="text-muted mb-4" style="max-width: 40ch;">
+                    Accédez à vos commandes, vos favoris et vos factures imprimables depuis votre espace personnel KOVA.
+                </p>
+                <div class="d-flex flex-column gap-2 small text-muted">
+                    <div>— Livraison express 24–48&nbsp;h partout au Maroc</div>
+                    <div>— Paiement à la livraison ou carte CMI</div>
+                    <div>— Suivi de commande et garantie officielle</div>
                 </div>
             </div>
 
-            <!-- Formulaire Register -->
-            <div class="tab-pane fade" id="registerTab">
-                <form action="/Auth/Register" method="post">
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Nom complet</label>
-                        <input type="text" name="nom" class="form-control" placeholder="Votre nom" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Email</label>
-                        <input type="email" name="email" class="form-control" placeholder="votre@email.com" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Mot de passe</label>
-                        <input type="password" name="motDePasse" class="form-control" placeholder="Choisir un mot de passe" required />
-                    </div>
-                    <button type="submit" class="btn btn-success w-100 fw-semibold py-2">Créer mon compte</button>
-                </form>
-            </div>
-        </div>
+            <div class="small text-muted">&copy; @DateTime.Now.Year <span translate="no">KOVA</span> Maroc</div>
+        </aside>
 
-        <div class="text-center mt-3">
-            <a href="/Shop/Index" class="text-decoration-none small text-secondary"><i class="fa-solid fa-arrow-left me-1"></i>Retour à la boutique</a>
-        </div>
+        <main id="auth-form-panel" class="kova-auth-main">
+            <div class="kova-auth-card">
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <div>
+                        <h2 class="h4 fw-bold mb-1">Compte KOVA</h2>
+                        <p class="text-muted small mb-0">Connectez-vous ou créez votre compte client.</p>
+                    </div>
+                    <a asp-controller="Shop" asp-action="Index" class="btn btn-ts-outline btn-sm">Boutique</a>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+                {
+                    <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3" role="alert">
+                        @Model.ErrorMessage
+                    </div>
+                }
+
+                <ul class="nav nav-pills nav-fill mb-4 p-1 rounded-pill" style="background: var(--kova-stage);" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link rounded-pill fw-semibold small @(!isRegister ? "active" : "")"
+                                id="tab-login-btn"
+                                data-bs-toggle="pill"
+                                data-bs-target="#loginTab"
+                                type="button"
+                                role="tab"
+                                aria-selected="@(!isRegister ? "true" : "false")">
+                            Connexion
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link rounded-pill fw-semibold small @(isRegister ? "active" : "")"
+                                id="tab-register-btn"
+                                data-bs-toggle="pill"
+                                data-bs-target="#registerTab"
+                                type="button"
+                                role="tab"
+                                aria-selected="@(isRegister ? "true" : "false")">
+                            Inscription
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <!-- Connexion -->
+                    <div class="tab-pane fade @(!isRegister ? "show active" : "")" id="loginTab" role="tabpanel" aria-labelledby="tab-login-btn">
+                        <form asp-controller="Auth" asp-action="Login" method="post" novalidate>
+                            <input type="hidden" asp-for="Login.ReturnUrl" />
+
+                            <div class="mb-3">
+                                <label asp-for="Login.Email" class="form-label small fw-semibold">Adresse email</label>
+                                <input asp-for="Login.Email"
+                                       id="loginEmailInput"
+                                       type="email"
+                                       class="form-control"
+                                       autocomplete="email"
+                                       spellcheck="false"
+                                       placeholder="ex : client@store.ma…"
+                                       required />
+                                <span asp-validation-for="Login.Email" class="text-danger small"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Login.MotDePasse" class="form-label small fw-semibold">Mot de passe</label>
+                                <input asp-for="Login.MotDePasse"
+                                       id="loginPasswordInput"
+                                       type="password"
+                                       class="form-control"
+                                       autocomplete="current-password"
+                                       placeholder="Votre mot de passe…"
+                                       required />
+                                <span asp-validation-for="Login.MotDePasse" class="text-danger small"></span>
+                            </div>
+
+                            <button type="submit" class="btn btn-ts-primary w-100 py-2">Se connecter</button>
+                        </form>
+
+                        <div class="mt-4 p-3 rounded-3" style="background: var(--kova-stage);">
+                            <div class="small fw-semibold mb-2">Accès rapide démo</div>
+                            <div class="d-flex gap-2 mb-2">
+                                <button type="button" class="btn btn-ts-outline btn-sm flex-grow-1" onclick="fillDemoCredentials('admin@store.ma', 'Admin123')">Admin</button>
+                                <button type="button" class="btn btn-ts-outline btn-sm flex-grow-1" onclick="fillDemoCredentials('client@store.ma', 'Client123')">Client</button>
+                            </div>
+                            <div class="small text-muted" style="font-size: 0.78rem;">
+                                <div>Admin : <code>admin@store.ma</code> / <code>Admin123</code></div>
+                                <div>Client : <code>client@store.ma</code> / <code>Client123</code></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Inscription -->
+                    <div class="tab-pane fade @(isRegister ? "show active" : "")" id="registerTab" role="tabpanel" aria-labelledby="tab-register-btn">
+                        <form asp-controller="Auth" asp-action="Register" method="post" novalidate>
+                            <input type="hidden" asp-for="Register.ReturnUrl" />
+
+                            <div class="mb-3">
+                                <label asp-for="Register.Nom" class="form-label small fw-semibold">Nom complet</label>
+                                <input asp-for="Register.Nom" type="text" class="form-control" autocomplete="name" placeholder="ex : Karim Idrissi…" required />
+                                <span asp-validation-for="Register.Nom" class="text-danger small"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Register.Email" class="form-label small fw-semibold">Adresse email</label>
+                                <input asp-for="Register.Email" type="email" class="form-control" autocomplete="email" spellcheck="false" placeholder="ex : karim@exemple.ma…" required />
+                                <span asp-validation-for="Register.Email" class="text-danger small"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Register.MotDePasse" class="form-label small fw-semibold">Mot de passe (6 caractères min.)</label>
+                                <input asp-for="Register.MotDePasse" type="password" class="form-control" autocomplete="new-password" placeholder="Choisir un mot de passe…" required />
+                                <span asp-validation-for="Register.MotDePasse" class="text-danger small"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Register.ConfirmationMotDePasse" class="form-label small fw-semibold">Confirmer le mot de passe</label>
+                                <input asp-for="Register.ConfirmationMotDePasse" type="password" class="form-control" autocomplete="new-password" placeholder="Répéter le mot de passe…" required />
+                                <span asp-validation-for="Register.ConfirmationMotDePasse" class="text-danger small"></span>
+                            </div>
+
+                            <button type="submit" class="btn btn-ts-primary w-100 py-2">Créer mon compte</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </main>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <style>
+        .nav-pills .nav-link { color: var(--kova-muted); }
+        .nav-pills .nav-link.active { background-color: var(--kova-ink); color: #FFFFFF; }
+    </style>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function fillDemoCredentials(email, password) {
+            const e = document.getElementById('loginEmailInput');
+            const p = document.getElementById('loginPasswordInput');
+            if (e) e.value = email;
+            if (p) p.value = password;
+            e?.focus();
+        }
+    </script>
 </body>
 </html>

@@ -1,0 +1,385 @@
+@using System.Security.Claims
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject EcomStore.Services.ICartService CartService
+@inject EcomStore.Services.ICategoryService CategoryService
+@inject EcomStore.Services.IWishlistService WishlistService
+@{
+    var csrfTokens = Antiforgery.GetAndStoreTokens(Context);
+    var cartSummary = ViewData["CartSummary"] as CartSummaryDto ?? await CartService.GetCartSummaryAsync();
+    var navCategories = await CategoryService.GetCategoryCardsAsync();
+    var currentSearch = ViewData["CurrentSearch"] as string;
+    var activeCatSlug = ViewData["ActiveCategorieSlug"] as string;
+    var showCartButton = ViewData["ShowCartButton"] as bool? ?? true;
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+    var act = ViewContext.RouteData.Values["action"]?.ToString();
+
+    var wishlistCount = 0;
+    if (User.Identity?.IsAuthenticated == true &&
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid))
+    {
+        wishlistCount = await WishlistService.GetUserWishlistCountAsync(uid);
+    }
+}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="request-verification-token" content="@csrfTokens.RequestToken" />
+    <title>@(string.IsNullOrWhiteSpace(ViewData["Title"]?.ToString()) ? "KOVA — Matériel Informatique" : $"KOVA — {ViewData["Title"]}")</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/techstore.css" asp-append-version="true" />
+</head>
+<body class="d-flex flex-column min-vh-100">
+    <a class="ts-skip-link" href="#main-content">Aller au contenu principal</a>
+
+    <!-- Bandeau d'information -->
+    <div class="kova-announcement no-print">
+        <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>Livraison offerte au Maroc dès <strong>1&nbsp;000&nbsp;DH</strong> — Code <strong translate="no">TECH10</strong> (−10&nbsp;%)</span>
+            <span class="d-none d-md-inline">Paiement à la livraison ou CMI — Garantie officielle</span>
+        </div>
+    </div>
+
+    <!-- Barre de navigation principale -->
+    <header class="kova-header no-print">
+        <div class="container kova-header-inner">
+            <div class="d-flex align-items-center gap-4">
+                <a class="kova-brand" asp-controller="Shop" asp-action="Index" translate="no">
+                    <span class="kova-brand-mark" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M8 5v14M8 12l7-7M11.5 9.5 16.5 19"></path>
+                        </svg>
+                    </span>
+                    <span>KOVA</span>
+                </a>
+
+                <nav class="kova-nav d-none d-lg-flex" aria-label="Navigation principale">
+                    <a asp-controller="Shop" asp-action="Catalog"
+                       class="kova-nav-link @(ctrl == "Shop" && act == "Catalog" && string.IsNullOrEmpty(activeCatSlug) ? "is-active" : "")">
+                        Catalogue
+                    </a>
+
+                    <div class="dropdown">
+                        <button type="button" class="kova-nav-link border-0 bg-transparent dropdown-toggle @(!string.IsNullOrEmpty(activeCatSlug) ? "is-active" : "")" data-bs-toggle="dropdown" aria-expanded="false">
+                            Catégories
+                        </button>
+                        <ul class="dropdown-menu shadow-sm border mt-2 p-2" style="min-width: 240px; border-radius: 14px;">
+                            @foreach (var cat in navCategories)
+                            {
+                                <li>
+                                    <a class="dropdown-item rounded d-flex justify-content-between align-items-center py-2 small"
+                                       asp-controller="Shop" asp-action="Catalog" asp-route-categorie="@cat.Slug">
+                                        <span class="fw-medium">@cat.Nom</span>
+                                        <span class="text-muted ts-tabular">@cat.ProductCount</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+
+                    <a asp-controller="Shop" asp-action="Catalog" asp-route-enPromo="true" class="kova-nav-link">
+                        Promotions
+                    </a>
+
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <a asp-controller="Admin" asp-action="Index" class="kova-nav-link fw-semibold" style="color: var(--kova-accent);">
+                            Admin
+                        </a>
+                    }
+                </nav>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <!-- Recherche rapide (Ctrl+K) -->
+                <button type="button"
+                        class="kova-search-trigger"
+                        data-bs-toggle="modal"
+                        data-bs-target="#kovaSearchModal"
+                        aria-label="Rechercher un produit (Ctrl+K)">
+                    <span class="d-inline-flex align-items-center gap-2">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <span class="d-none d-sm-inline">Rechercher…</span>
+                    </span>
+                    <kbd class="kova-kbd d-none d-md-inline">Ctrl K</kbd>
+                </button>
+
+                <!-- Favoris -->
+                <a asp-controller="Account" asp-action="Wishlist" class="kova-icon-btn" aria-label="Mes favoris">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                    </svg>
+                    <span id="wishlistBadgeCount" class="kova-icon-badge">@wishlistCount</span>
+                </a>
+
+                <!-- Compte utilisateur -->
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <div class="dropdown">
+                        <button class="kova-icon-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mon compte">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="12" cy="7" r="4"></circle>
+                            </svg>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border mt-2 p-2" style="min-width: 220px; border-radius: 14px;">
+                            <li class="px-2 py-2 border-bottom mb-1">
+                                <div class="fw-semibold small">@User.Identity.Name</div>
+                                <div class="small text-muted text-truncate">@User.FindFirstValue(ClaimTypes.Email)</div>
+                            </li>
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <li><a class="dropdown-item rounded small fw-semibold text-primary" asp-controller="Admin" asp-action="Index">Console Admin</a></li>
+                                <li><hr class="dropdown-divider my-1" /></li>
+                            }
+                            <li><a class="dropdown-item rounded small" asp-controller="Account" asp-action="Profile">Mon profil</a></li>
+                            <li><a class="dropdown-item rounded small" asp-controller="Account" asp-action="Orders">Mes commandes</a></li>
+                            <li><a class="dropdown-item rounded small" asp-controller="Account" asp-action="Wishlist">Mes favoris</a></li>
+                            <li><hr class="dropdown-divider my-1" /></li>
+                            <li>
+                                <form asp-controller="Auth" asp-action="Logout" method="post">
+                                    <button type="submit" class="dropdown-item rounded small text-danger">Déconnexion</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                }
+                else
+                {
+                    <a asp-controller="Auth" asp-action="Login" class="btn btn-ts-outline btn-sm d-none d-sm-inline-flex">Connexion</a>
+                }
+
+                <!-- Bouton panier -->
+                @if (showCartButton)
+                {
+                    <button type="button" class="kova-cart-pill" data-bs-toggle="offcanvas" data-bs-target="#panierOffcanvas" aria-controls="panierOffcanvas">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path>
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <path d="M16 10a4 4 0 0 1-8 0"></path>
+                        </svg>
+                        <span class="d-none d-sm-inline">Panier</span>
+                        <span id="cartBadgeCount" class="ts-count-pill">@cartSummary.TotalItems</span>
+                    </button>
+                }
+            </div>
+        </div>
+    </header>
+
+    <main id="main-content" class="flex-grow-1 py-4">
+        <div class="container">
+            @if (TempData["Success"] is string successMsg)
+            {
+                <div class="alert alert-success alert-dismissible fade show border-0 rounded-3 mb-4 small" role="status">
+                    @successMsg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+                </div>
+            }
+            @if (TempData["Error"] is string errorMsg)
+            {
+                <div class="alert alert-danger alert-dismissible fade show border-0 rounded-3 mb-4 small" role="alert">
+                    @errorMsg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+                </div>
+            }
+
+            @RenderBody()
+        </div>
+    </main>
+
+    <!-- Modal de recherche instantanee (Ctrl+K) -->
+    <div class="modal fade no-print" id="kovaSearchModal" tabindex="-1" aria-labelledby="kovaSearchModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border rounded-4 overflow-hidden shadow">
+                <div class="p-3 border-bottom d-flex align-items-center gap-2">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#667085" stroke-width="2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <label for="kovaSpotlightInput" id="kovaSearchModalLabel" class="visually-hidden">Rechercher un produit KOVA</label>
+                    <input id="kovaSpotlightInput"
+                           type="search"
+                           value="@currentSearch"
+                           class="form-control border-0 shadow-none p-1"
+                           autocomplete="off"
+                           placeholder="Rechercher un clavier, écran, casque, SSD…" />
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer la recherche"></button>
+                </div>
+                <div id="kovaSpotlightResults" class="p-2" style="max-height: 360px; overflow-y: auto;">
+                    <div class="text-center py-4 small text-muted">Chargement des suggestions…</div>
+                </div>
+                <div class="px-3 py-2 border-top d-flex justify-content-between align-items-center small" style="background: var(--kova-admin-bg);">
+                    <span class="text-muted">Appuyez sur <kbd class="kova-kbd">Esc</kbd> pour fermer</span>
+                    <a id="kovaSpotlightAllLink" asp-controller="Shop" asp-action="Catalog" class="fw-semibold text-decoration-none" style="color: var(--kova-accent);">Voir tous les résultats</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tiroir panier lateral -->
+    @if (showCartButton)
+    {
+        <div class="offcanvas offcanvas-end no-print" tabindex="-1" id="panierOffcanvas" aria-labelledby="panierOffcanvasLabel">
+            <div class="offcanvas-header border-bottom">
+                <h2 class="offcanvas-title h5 fw-bold" id="panierOffcanvasLabel">Panier</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le panier"></button>
+            </div>
+            <div id="cartDrawerContent" class="offcanvas-body d-flex flex-column">
+                @if (cartSummary.Items.Count == 0)
+                {
+                    <div class="text-center text-muted my-auto py-5">
+                        <p class="fw-semibold text-dark mb-1">Votre panier est vide</p>
+                        <p class="small mb-3">Parcourez le catalogue KOVA pour sélectionner vos équipements.</p>
+                        <a asp-controller="Shop" asp-action="Catalog" class="btn btn-ts-primary btn-sm">Explorer le catalogue</a>
+                    </div>
+                }
+                else
+                {
+                    <div class="ts-shipping-meter mb-3">
+                        <div class="small mb-2">
+                            @if (cartSummary.RemainingForFreeShipping <= 0)
+                            {
+                                <span class="fw-semibold" style="color: var(--kova-green);">Livraison standard offerte !</span>
+                            }
+                            else
+                            {
+                                <text>Ajoutez <strong class="ts-tabular">@cartSummary.RemainingForFreeShipping.ToString("N2")&nbsp;DH</strong> pour la livraison gratuite.</text>
+                            }
+                        </div>
+                        <div class="progress" style="height: 5px; background: #E2E5EB;">
+                            <div class="progress-bar" style="width: @cartSummary.FreeShippingProgressPercent%; background: @(cartSummary.RemainingForFreeShipping <= 0 ? "var(--kova-green)" : "var(--kova-ink)");"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex-grow-1 overflow-auto pe-1">
+                        @foreach (var item in cartSummary.Items)
+                        {
+                            <div class="ts-cart-item">
+                                <a asp-controller="Shop" asp-action="Details" asp-route-id="@item.ProduitId">
+                                    <img src="@item.ImageUrl" alt="@item.Nom" width="64" height="64" class="ts-cart-thumb" onerror="this.onerror=null;this.src='/images/placeholder-product.svg';" />
+                                </a>
+                                <div class="flex-grow-1 min-w-0">
+                                    <a asp-controller="Shop" asp-action="Details" asp-route-id="@item.ProduitId" class="fw-semibold small text-dark text-decoration-none d-block text-truncate">@item.Nom</a>
+                                    <div class="small text-muted ts-tabular">@item.Prix.ToString("N2")&nbsp;DH</div>
+                                    <div class="d-flex align-items-center justify-content-between mt-2">
+                                        <div class="ts-qty-group">
+                                            <button type="button" class="ts-qty-btn js-cart-qty" data-id="@item.ProduitId" data-delta="-1" aria-label="Diminuer la quantité de @item.Nom">−</button>
+                                            <span class="ts-qty-val">@item.Quantite</span>
+                                            <button type="button" class="ts-qty-btn js-cart-qty" data-id="@item.ProduitId" data-delta="1" aria-label="Augmenter la quantité de @item.Nom">+</button>
+                                        </div>
+                                        <span class="fw-bold small ts-tabular">@item.SousTotal.ToString("N2")&nbsp;DH</span>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm text-muted p-1 js-cart-remove" data-id="@item.ProduitId" aria-label="Retirer @item.Nom du panier">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="border-top pt-3 mt-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-muted">Sous-total</span>
+                            <span class="ts-tabular">@cartSummary.TotalAmount.ToString("N2")&nbsp;DH</span>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-2">
+                            <span class="text-muted">Livraison</span>
+                            @if (cartSummary.ShippingFee == 0)
+                            {
+                                <span class="fw-semibold" style="color: var(--kova-green);">Gratuite</span>
+                            }
+                            else
+                            {
+                                <span class="ts-tabular">@cartSummary.ShippingFee.ToString("N2")&nbsp;DH</span>
+                            }
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-3 pt-2 border-top">
+                            <span class="fw-semibold">Total estimé</span>
+                            <span class="fs-5 fw-bold ts-tabular">@cartSummary.EstimatedTotal.ToString("N2")&nbsp;DH</span>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <a asp-controller="Shop" asp-action="Checkout" class="btn btn-ts-primary py-2">Passer la commande</a>
+                            <a asp-controller="Shop" asp-action="Cart" class="btn btn-ts-outline btn-sm">Voir le panier</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- Pied de page -->
+    <footer class="kova-footer py-5 mt-5 no-print">
+        <div class="container">
+            <div class="row g-4 pb-4 border-bottom">
+                <div class="col-lg-4">
+                    <div class="kova-brand mb-3" translate="no">
+                        <span class="kova-brand-mark" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M8 5v14M8 12l7-7M11.5 9.5 16.5 19"></path>
+                            </svg>
+                        </span>
+                        <span>KOVA</span>
+                    </div>
+                    <p class="small mb-2" style="max-width: 34ch;">
+                        L'objet technique, sans superflu. Matériel informatique et périphériques sélectionnés pour le travail et la création.
+                    </p>
+                    <div class="small">Technopark Casablanca — support@kova.ma</div>
+                </div>
+
+                <div class="col-6 col-md-4 col-lg-2">
+                    <div class="fw-semibold text-dark mb-2 small">Catégories</div>
+                    <ul class="list-unstyled d-flex flex-column gap-1.5 small mb-0">
+                        @foreach (var cat in navCategories)
+                        {
+                            <li class="mb-1"><a asp-controller="Shop" asp-action="Catalog" asp-route-categorie="@cat.Slug">@cat.Nom</a></li>
+                        }
+                    </ul>
+                </div>
+
+                <div class="col-6 col-md-4 col-lg-3">
+                    <div class="fw-semibold text-dark mb-2 small">Espace client</div>
+                    <ul class="list-unstyled small mb-0">
+                        <li class="mb-1"><a asp-controller="Shop" asp-action="Catalog">Catalogue complet</a></li>
+                        <li class="mb-1"><a asp-controller="Shop" asp-action="Catalog" asp-route-enPromo="true">Promotions</a></li>
+                        <li class="mb-1"><a asp-controller="Shop" asp-action="Cart">Mon panier</a></li>
+                        <li class="mb-1"><a asp-controller="Account" asp-action="Orders">Mes commandes</a></li>
+                        <li class="mb-1"><a asp-controller="Account" asp-action="Wishlist">Mes favoris</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-md-4 col-lg-3">
+                    <div class="fw-semibold text-dark mb-2 small">Engagements</div>
+                    <ul class="list-unstyled small mb-0">
+                        <li class="mb-1">Livraison 24–48&nbsp;h partout au Maroc</li>
+                        <li class="mb-1">Offerte dès 1&nbsp;000&nbsp;DH</li>
+                        <li class="mb-1">Paiement à la livraison ou CMI</li>
+                        <li class="mb-1">Garantie officielle jusqu'à 36&nbsp;mois</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 small">
+                <span>&copy; @DateTime.Now.Year <span translate="no">KOVA</span> Maroc — ASP.NET Core MVC</span>
+                <span>Codes actifs : <strong class="text-dark" translate="no">TECH10</strong>, <strong class="text-dark" translate="no">BIENVENUE15</strong>, <strong class="text-dark" translate="no">SETUP20</strong></span>
+            </div>
+        </div>
+    </footer>
+
+    <div id="tsToastStack" class="ts-toast-stack no-print" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/shop-cart.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

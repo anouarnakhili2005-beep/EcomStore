@@ -1,0 +1,83 @@
+@model Produit
+@{
+    var wishlistIds = ViewData["WishlistIds"] as HashSet<int> ?? new HashSet<int>();
+    var isFav = wishlistIds.Contains(Model.Id);
+    var images = Model.ToutesImages;
+    var hasSecondaryImg = images.Count > 1;
+}
+<article class="kova-card">
+    <div class="kova-card-stage">
+        @if (Model.EstEnPromo)
+        {
+            <span class="kova-promo-pill">−@Model.PourcentageRemise&nbsp;%</span>
+        }
+
+        <button type="button"
+                class="ts-wishlist-btn js-wishlist-toggle @(isFav ? "is-active" : "")"
+                data-id="@Model.Id"
+                aria-pressed="@(isFav ? "true" : "false")"
+                aria-label="@(isFav ? $"Retirer {Model.Nom} des favoris" : $"Ajouter {Model.Nom} aux favoris")">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+            </svg>
+        </button>
+
+        <a asp-controller="Shop" asp-action="Details" asp-route-id="@Model.Id">
+            <img src="@images[0]"
+                 alt="@Model.Nom"
+                 width="640"
+                 height="480"
+                 loading="lazy"
+                 class="kova-card-img"
+                 onerror="this.onerror=null;this.src='/images/placeholder-product.svg';" />
+            @if (hasSecondaryImg)
+            {
+                <img src="@images[1]"
+                     alt=""
+                     width="640"
+                     height="480"
+                     loading="lazy"
+                     aria-hidden="true"
+                     class="kova-card-img-alt"
+                     onerror="this.style.display='none';" />
+            }
+        </a>
+    </div>
+
+    <div class="kova-card-body">
+        <div class="d-flex align-items-center justify-content-between gap-2 small">
+            <span class="text-muted fw-medium">@Model.Marque</span>
+            @if (Model.NombreAvis > 0)
+            {
+                <span class="ts-stars ts-tabular">
+                    <span class="ts-star-icon" aria-hidden="true">★</span> @Model.NoteMoyenne.ToString("0.0")
+                </span>
+            }
+            else if (Model.Stock <= 5 && Model.Stock > 0)
+            {
+                <span class="small fw-medium" style="color: var(--kova-amber);">Plus que @Model.Stock</span>
+            }
+        </div>
+
+        <h3 class="kova-card-title">
+            <a asp-controller="Shop" asp-action="Details" asp-route-id="@Model.Id">@Model.Nom</a>
+        </h3>
+
+        <div class="kova-card-footer">
+            <div>
+                <div class="ts-price">@Model.Prix.ToString("N2")&nbsp;DH</div>
+                @if (Model.EstEnPromo)
+                {
+                    <div class="ts-price-old">@Model.PrixAncien!.Value.ToString("N2")&nbsp;DH</div>
+                }
+            </div>
+
+            <form asp-controller="Shop" asp-action="AjouterAuPanier" method="post" class="js-add-to-cart-form">
+                <input type="hidden" name="produitId" value="@Model.Id" />
+                <button type="submit" class="btn-kova-subtle" @(Model.Stock <= 0 ? "disabled" : "")>
+                    @(Model.Stock <= 0 ? "Épuisé" : "Ajouter")
+                </button>
+            </form>
+        </div>
+    </div>
+</article>

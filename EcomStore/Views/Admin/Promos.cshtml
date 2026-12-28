@@ -1,0 +1,87 @@
+@model AdminPromosViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Codes promotionnels";
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="ts-surface overflow-hidden">
+            <div class="table-responsive">
+                <table class="table ts-table mb-0 small">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Remise</th>
+                            <th>Min. panier</th>
+                            <th class="text-center">Utilisations</th>
+                            <th>Statut</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.Promos)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-bold text-primary" translate="no">@p.Code</div>
+                                    <div class="text-muted" style="font-size: 0.76rem;">@p.Description</div>
+                                </td>
+                                <td class="fw-bold ts-tabular">−@p.PourcentageRemise&nbsp;%</td>
+                                <td class="ts-tabular">@p.MontantMinimum.ToString("N2")&nbsp;DH</td>
+                                <td class="text-center ts-tabular">@p.NombreUtilisations</td>
+                                <td>
+                                    <span class="ts-badge @(p.EstValideMaintenant ? "ts-badge-stock-ok" : "ts-badge-stock-out")">
+                                        @(p.EstValideMaintenant ? "Actif" : "Inactif")
+                                    </span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <form asp-controller="Admin" asp-action="TogglePromo" method="post" class="d-inline me-1">
+                                        <input type="hidden" name="id" value="@p.Id" />
+                                        <button type="submit" class="btn btn-ts-outline btn-sm">@(p.EstActif ? "Désactiver" : "Activer")</button>
+                                    </form>
+                                    <form asp-controller="Admin" asp-action="SupprimerPromo" method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@p.Id" />
+                                        <button type="submit" class="btn btn-ts-outline btn-sm text-danger">Supprimer</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="ts-surface p-4">
+            <h2 class="h6 fw-bold mb-3">Créer un code promo</h2>
+            <form asp-controller="Admin" asp-action="AjouterPromo" method="post">
+                <div class="mb-3">
+                    <label for="promoCode" class="form-label small fw-semibold">Code</label>
+                    <input id="promoCode" type="text" name="Code" class="form-control form-control-sm text-uppercase" placeholder="ex : RAMADAN15…" required />
+                </div>
+                <div class="mb-3">
+                    <label for="promoDesc" class="form-label small fw-semibold">Description</label>
+                    <input id="promoDesc" type="text" name="Description" class="form-control form-control-sm" placeholder="15 % sur le catalogue…" />
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label for="promoPct" class="form-label small fw-semibold">Remise (%)</label>
+                        <input id="promoPct" type="number" name="PourcentageRemise" min="1" max="80" value="10" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-6">
+                        <label for="promoMin" class="form-label small fw-semibold">Min. (DH)</label>
+                        <input id="promoMin" type="number" step="50" name="MontantMinimum" min="0" value="0" class="form-control form-control-sm" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="promoExp" class="form-label small fw-semibold">Date d'expiration (optionnel)</label>
+                    <input id="promoExp" type="date" name="DateExpiration" class="form-control form-control-sm" />
+                </div>
+                <input type="hidden" name="EstActif" value="true" />
+                <button type="submit" class="btn btn-ts-primary btn-sm w-100">Créer le code</button>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,300 @@
+@model ProductDetailsViewModel
+@{
+    Layout = "_ShopLayout";
+    var p = Model.Produit;
+    ViewData["Title"] = p.Nom;
+    ViewData["ActiveCategorieSlug"] = p.Categorie?.Slug;
+    ViewData["WishlistIds"] = Model.WishlistIds;
+    var images = p.ToutesImages;
+    var specs = p.SpecsList;
+}
+
+<nav aria-label="Fil d'Ariane" class="mb-4">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-controller="Shop" asp-action="Index" class="text-decoration-none text-muted">Accueil</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Shop" asp-action="Catalog" class="text-decoration-none text-muted">Catalogue</a></li>
+        @if (p.Categorie is not null)
+        {
+            <li class="breadcrumb-item">
+                <a asp-controller="Shop" asp-action="Catalog" asp-route-categorie="@p.Categorie.Slug" class="text-decoration-none text-muted">@p.Categorie.Nom</a>
+            </li>
+        }
+        <li class="breadcrumb-item active" aria-current="page">@p.Nom</li>
+    </ol>
+</nav>
+
+<!-- Fiche produit -->
+<section class="row g-4 g-lg-5 align-items-start pb-5">
+    <!-- Galerie -->
+    <div class="col-lg-7">
+        <div class="position-relative">
+            @if (p.EstEnPromo)
+            {
+                <span class="kova-promo-pill px-3 py-1">−@p.PourcentageRemise&nbsp;%</span>
+            }
+            <img id="mainProductImage"
+                 src="@images[0]"
+                 alt="@p.Nom"
+                 width="880"
+                 height="660"
+                 fetchpriority="high"
+                 class="ts-gallery-main"
+                 onerror="this.onerror=null;this.src='/images/placeholder-product.svg';" />
+        </div>
+
+        @if (images.Count > 1)
+        {
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                @for (var idx = 0; idx < images.Count; idx++)
+                {
+                    <button type="button"
+                            class="ts-gallery-thumb js-gallery-thumb @(idx == 0 ? "is-active" : "")"
+                            data-src="@images[idx]"
+                            aria-label="Afficher la photo @(idx + 1) de @p.Nom">
+                        <img src="@images[idx]" alt="" width="82" height="64" class="w-100 h-100" style="object-fit: cover;" onerror="this.onerror=null;this.src='/images/placeholder-product.svg';" />
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Colonne achat -->
+    <div class="col-lg-5">
+        <div class="kova-sticky-rail">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2 small">
+                <span class="text-muted fw-medium">@p.Marque — <span translate="no">@p.Sku</span></span>
+                @if (p.Stock <= 0)
+                {
+                    <span class="ts-badge ts-badge-stock-out">Rupture</span>
+                }
+                else if (p.Stock <= 5)
+                {
+                    <span class="ts-badge ts-badge-stock-low ts-tabular">Plus que @p.Stock</span>
+                }
+                else
+                {
+                    <span class="ts-badge ts-badge-stock-ok ts-tabular">En stock</span>
+                }
+            </div>
+
+            <h1 class="h2 fw-bold mb-2">@p.Nom</h1>
+
+            <div class="d-flex align-items-center gap-2 mb-3 small">
+                @if (p.NombreAvis > 0)
+                {
+                    <a href="#avis-clients" class="text-decoration-none d-inline-flex align-items-center gap-1 text-dark">
+                        <span class="ts-stars ts-tabular"><span class="ts-star-icon">★</span> @p.NoteMoyenne.ToString("0.0")</span>
+                        <span class="text-muted">(@p.NombreAvis avis)</span>
+                    </a>
+                }
+                else
+                {
+                    <a href="#avis-clients" class="text-muted text-decoration-none">Aucun avis pour l'instant</a>
+                }
+            </div>
+
+            <div class="mb-3">
+                <div class="d-flex align-items-baseline gap-3">
+                    <span class="fs-2 fw-bold ts-tabular" style="font-family: var(--kova-font-display);">@p.Prix.ToString("N2")&nbsp;DH</span>
+                    @if (p.EstEnPromo)
+                    {
+                        <span class="fs-6 text-muted text-decoration-line-through ts-tabular">@p.PrixAncien!.Value.ToString("N2")&nbsp;DH</span>
+                    }
+                </div>
+                <div class="small text-muted">
+                    TVA incluse — @(p.Prix >= Commande.SeuilLivraisonGratuite ? "Livraison gratuite incluse" : "Livraison gratuite dès 1 000 DH")
+                </div>
+            </div>
+
+            <p class="text-muted mb-4">@p.Description</p>
+
+            @if (p.Stock > 0)
+            {
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <label for="detailQtyInput" class="small fw-semibold mb-0">Quantité</label>
+                    <div class="ts-qty-group">
+                        <button type="button" class="ts-qty-btn js-detail-qty-step" data-delta="-1" aria-label="Diminuer la quantité">−</button>
+                        <input id="detailQtyInput" type="number" name="quantite" form="detailAddToCartForm" value="1" min="1" max="@p.Stock" class="form-control form-control-sm border-0 text-center ts-tabular" style="width: 48px;" />
+                        <button type="button" class="ts-qty-btn js-detail-qty-step" data-delta="1" aria-label="Augmenter la quantité">+</button>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2 mb-3">
+                    <form id="detailAddToCartForm" asp-controller="Shop" asp-action="AjouterAuPanier" method="post" class="js-add-to-cart-form">
+                        <input type="hidden" name="produitId" value="@p.Id" />
+                        <button type="submit" class="btn btn-ts-primary w-100 py-2.5">Ajouter au panier</button>
+                    </form>
+
+                    <div class="d-flex gap-2">
+                        <form asp-controller="Shop" asp-action="BuyNow" method="post" class="flex-grow-1">
+                            <input type="hidden" name="produitId" value="@p.Id" />
+                            <input type="hidden" id="buyNowQtyInput" name="quantite" value="1" />
+                            <button type="submit" class="btn btn-ts-outline w-100">Acheter maintenant</button>
+                        </form>
+
+                        <button type="button"
+                                class="btn btn-ts-outline js-wishlist-toggle @(Model.EstDansFavoris ? "is-active border-danger text-danger" : "")"
+                                data-id="@p.Id"
+                                aria-pressed="@(Model.EstDansFavoris ? "true" : "false")"
+                                aria-label="Ajouter ou retirer des favoris">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="@(Model.EstDansFavoris ? "currentColor" : "none")" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="p-3 rounded-3 small mb-3" style="background: var(--kova-stage);">
+                    Ce produit est momentanément en rupture de stock.
+                </div>
+            }
+
+            <!-- Caracteristiques et livraison -->
+            <div class="accordion kova-accordion mt-4" id="productInfoAccordion">
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSpecs" aria-expanded="true">
+                            Fiche technique
+                        </button>
+                    </h2>
+                    <div id="collapseSpecs" class="accordion-collapse collapse show" data-bs-parent="#productInfoAccordion">
+                        <div class="accordion-body">
+                            <dl class="row mb-0 small g-2">
+                                <dt class="col-5 text-muted fw-normal">Marque</dt>
+                                <dd class="col-7 mb-0 fw-medium">@p.Marque</dd>
+                                <dt class="col-5 text-muted fw-normal">Référence</dt>
+                                <dd class="col-7 mb-0 fw-medium ts-tabular">@p.Sku</dd>
+                                @foreach (var spec in specs)
+                                {
+                                    <dt class="col-5 text-muted fw-normal">@spec.Cle</dt>
+                                    <dd class="col-7 mb-0 fw-medium">@spec.Valeur</dd>
+                                }
+                                <dt class="col-5 text-muted fw-normal">Garantie</dt>
+                                <dd class="col-7 mb-0 fw-medium">@p.GarantieMois mois</dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseShipping" aria-expanded="false">
+                            Livraison &amp; Retours
+                        </button>
+                    </h2>
+                    <div id="collapseShipping" class="accordion-collapse collapse" data-bs-parent="#productInfoAccordion">
+                        <div class="accordion-body small text-muted">
+                            Expédition suivie 24–48&nbsp;h partout au Maroc (49&nbsp;DH, offerte dès 1&nbsp;000&nbsp;DH). Paiement à la livraison ou carte CMI. Garantie officielle @p.GarantieMois mois.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Avis Clients -->
+<section id="avis-clients" class="kova-section">
+    <div class="row g-4 g-lg-5">
+        <div class="col-lg-4">
+            <h2 class="kova-section-title mb-3">Avis clients</h2>
+            <div class="kova-stage p-4 mb-4">
+                <div class="d-flex align-items-baseline gap-2 mb-3">
+                    <span class="display-6 fw-bold ts-tabular">@(p.NombreAvis > 0 ? p.NoteMoyenne.ToString("0.0") : "—")</span>
+                    <span class="text-muted small ts-tabular">/ 5 (@p.NombreAvis avis)</span>
+                </div>
+
+                @for (var s = 5; s >= 1; s--)
+                {
+                    var count = Model.RatingDistribution.GetValueOrDefault(s, 0);
+                    var pct = p.NombreAvis > 0 ? (int)Math.Round((double)count * 100 / p.NombreAvis) : 0;
+                    <div class="d-flex align-items-center gap-2 small mb-1">
+                        <span class="ts-tabular text-muted" style="width: 30px;">@s ★</span>
+                        <div class="progress flex-grow-1" style="height: 5px; background: #E2E5EB;">
+                            <div class="progress-bar" style="width: @pct%; background: var(--kova-ink);"></div>
+                        </div>
+                        <span class="text-muted ts-tabular" style="width: 22px; text-align: right;">@count</span>
+                    </div>
+                }
+            </div>
+
+            <h3 class="h6 fw-bold mb-2">@(Model.UtilisateurADejaCommente ? "Mettre à jour votre avis" : "Partager votre avis")</h3>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <form asp-controller="Shop" asp-action="AjouterAvis" method="post">
+                    <input type="hidden" name="ProduitId" value="@p.Id" />
+                    <div class="mb-2">
+                        <label for="reviewNote" class="form-label small fw-semibold">Note</label>
+                        <select id="reviewNote" name="Note" class="form-select form-select-sm">
+                            <option value="5" selected>5 ★ — Excellent</option>
+                            <option value="4">4 ★ — Très bon</option>
+                            <option value="3">3 ★ — Correct</option>
+                            <option value="2">2 ★ — Moyen</option>
+                            <option value="1">1 ★ — Décevant</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label for="reviewTitre" class="form-label small fw-semibold">Titre</label>
+                        <input id="reviewTitre" type="text" name="Titre" class="form-control form-control-sm" maxlength="120" placeholder="En quelques mots…" required />
+                    </div>
+                    <div class="mb-3">
+                        <label for="reviewCommentaire" class="form-label small fw-semibold">Commentaire</label>
+                        <textarea id="reviewCommentaire" name="Commentaire" class="form-control form-control-sm" rows="3" maxlength="1000" placeholder="Votre retour d'expérience…" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-ts-primary btn-sm w-100">Publier</button>
+                </form>
+            }
+            else
+            {
+                <p class="small text-muted mb-2">Connectez-vous pour publier un avis vérifié.</p>
+                <a asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@Url.Action("Details", "Shop", new { id = p.Id })" class="btn btn-ts-outline btn-sm">Se connecter</a>
+            }
+        </div>
+
+        <div class="col-lg-8">
+            @if (p.Avis.Count == 0)
+            {
+                <div class="kova-stage p-5 text-center text-muted small">
+                    Aucun avis publié pour le moment sur ce produit.
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var avis in p.Avis)
+                    {
+                        <div class="pb-3 border-bottom">
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="ts-stars"><span class="ts-star-icon">@(new string('★', avis.Note))</span></span>
+                                    <strong class="small">@avis.Titre</strong>
+                                </div>
+                                <span class="small text-muted ts-tabular">@avis.DateCreation.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                            </div>
+                            <p class="small text-muted mb-1">@avis.Commentaire</p>
+                            <div class="small fw-medium">@(avis.Utilisateur?.Nom ?? "Client KOVA")</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- Produits Similaires -->
+@if (Model.ProduitsSimilaires.Count > 0)
+{
+    <section class="kova-section" aria-labelledby="headingSimilar">
+        <h2 id="headingSimilar" class="kova-section-title mb-4">Vous aimerez aussi</h2>
+        <div class="row g-4">
+            @foreach (var sim in Model.ProduitsSimilaires)
+            {
+                <div class="col-sm-6 col-lg-3">
+                    <partial name="_ProductCard" model="sim" />
+                </div>
+            }
+        </div>
+    </section>
+}

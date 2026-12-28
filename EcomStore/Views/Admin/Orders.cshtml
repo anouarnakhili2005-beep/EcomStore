@@ -1,0 +1,105 @@
+@model AdminOrdersViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Gestion des commandes";
+    ViewData["NbEnAttente"] = Model.NbEnAttente;
+
+    string GetStatusBadgeClass(string statut) => statut switch
+    {
+        OrderStatuses.Validee => "ts-badge-status-valid",
+        OrderStatuses.Expediee => "ts-badge-status-shipped",
+        OrderStatuses.Livree => "ts-badge-status-delivered",
+        OrderStatuses.Annulee => "ts-badge-status-cancelled",
+        _ => "ts-badge-status-pending"
+    };
+}
+
+@section TopbarActions {
+    <a asp-controller="Admin" asp-action="ExportOrdersCsv" asp-route-status="@Model.StatusFilter" class="btn btn-ts-primary btn-sm">
+        Exporter CSV
+    </a>
+}
+
+<section class="ts-surface overflow-hidden">
+    <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-controller="Admin" asp-action="Orders" asp-route-search="@Model.Search" class="ts-pill @(string.IsNullOrEmpty(Model.StatusFilter) ? "is-active" : "")">Toutes</a>
+            @foreach (var s in OrderStatuses.All)
+            {
+                <a asp-controller="Admin" asp-action="Orders" asp-route-status="@s" asp-route-search="@Model.Search" class="ts-pill @(Model.StatusFilter == s ? "is-active" : "")">@s</a>
+            }
+        </div>
+
+        <form asp-controller="Admin" asp-action="Orders" method="get" class="d-flex align-items-center gap-2">
+            @if (!string.IsNullOrEmpty(Model.StatusFilter))
+            {
+                <input type="hidden" name="status" value="@Model.StatusFilter" />
+            }
+            <label for="adminOrderSearch" class="visually-hidden">Rechercher une commande</label>
+            <input id="adminOrderSearch" type="search" name="search" value="@Model.Search" class="form-control form-control-sm" style="width: 240px;" autocomplete="off" placeholder="Référence, client, ville…" />
+            <button type="submit" class="btn btn-ts-outline btn-sm">Chercher</button>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table ts-table mb-0 small">
+            <thead>
+                <tr>
+                    <th>Référence</th>
+                    <th>Client &amp; Livraison</th>
+                    <th>Articles</th>
+                    <th class="text-end">Total</th>
+                    <th>Statut</th>
+                    <th class="text-end">Mettre à jour</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Commandes.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-5">Aucune commande ne correspond à ce filtre.</td></tr>
+                }
+                @foreach (var cmd in Model.Commandes)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-bold ts-tabular">@cmd.Reference</div>
+                            <div class="text-muted ts-tabular" style="font-size: 0.76rem;">@cmd.DateCommande.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">@cmd.Utilisateur?.Nom</div>
+                            <div class="text-muted" style="font-size: 0.76rem;">@cmd.Ville, @cmd.Telephone</div>
+                        </td>
+                        <td>
+                            @foreach (var l in cmd.Lignes)
+                            {
+                                <div>@l.Quantite &times; @(l.Produit?.Nom ?? "Produit")</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(cmd.CodePromoUtilise))
+                            {
+                                <span class="badge text-bg-success mt-1" translate="no">@cmd.CodePromoUtilise</span>
+                            }
+                        </td>
+                        <td class="text-end fw-bold ts-tabular">@cmd.Total.ToString("N2")&nbsp;DH</td>
+                        <td><span class="ts-badge @GetStatusBadgeClass(cmd.Statut)">@cmd.Statut</span></td>
+                        <td class="text-end text-nowrap">
+                            <form asp-controller="Admin" asp-action="ChangerStatut" method="post" class="d-inline-flex align-items-center gap-1 me-1">
+                                <input type="hidden" name="commandeId" value="@cmd.Id" />
+                                <input type="hidden" name="statusFilter" value="@Model.StatusFilter" />
+                                <input type="hidden" name="search" value="@Model.Search" />
+                                <label for="statusSel_@cmd.Id" class="visually-hidden">Statut @cmd.Reference</label>
+                                <select id="statusSel_@cmd.Id" name="statut" class="form-select form-select-sm" style="width: 126px;">
+                                    @foreach (var s in OrderStatuses.All)
+                                    {
+                                        <option value="@s" selected="@(cmd.Statut == s)">@s</option>
+                                    }
+                                </select>
+                                <button type="submit" class="btn btn-ts-primary btn-sm">OK</button>
+                            </form>
+                            <a asp-controller="Shop" asp-action="OrderConfirmation" asp-route-id="@cmd.Id" class="btn btn-ts-outline btn-sm">Facture</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

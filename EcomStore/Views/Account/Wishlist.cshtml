@@ -1,0 +1,34 @@
+@model WishlistViewModel
+@{
+    Layout = "_ShopLayout";
+    ViewData["Title"] = "Mes favoris";
+    ViewData["WishlistIds"] = Model.Produits.Select(p => p.Id).ToHashSet();
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Mes favoris (@Model.Produits.Count)</h1>
+        <p class="text-muted small mb-0">Retrouvez vos équipements sauvegardés et ajoutez-les au panier en un clic.</p>
+    </div>
+    <a asp-controller="Shop" asp-action="Catalog" class="btn btn-ts-outline btn-sm">Continuer mes achats</a>
+</div>
+
+@if (Model.Produits.Count == 0)
+{
+    <div class="ts-surface p-5 text-center">
+        <h2 class="h5 fw-bold mb-2">Votre liste de favoris est vide</h2>
+        <p class="small text-muted mb-4">Cliquez sur l'icône cœur d'un produit pour le retrouver facilement plus tard.</p>
+        <a asp-controller="Shop" asp-action="Catalog" class="btn btn-ts-primary btn-sm">Découvrir le catalogue</a>
+    </div>
+}
+else
+{
+    <div class="row g-3 g-lg-4">
+        @foreach (var p in Model.Produits)
+        {
+            <div class="col-sm-6 col-lg-3">
+                <partial name="_ProductCard" model="p" />
+            </div>
+        }
+    </div>
+}

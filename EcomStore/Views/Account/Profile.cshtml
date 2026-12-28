@@ -1,0 +1,105 @@
+@model ProfileViewModel
+@{
+    Layout = "_ShopLayout";
+    ViewData["Title"] = "Mon profil";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Mon espace client</h1>
+        <p class="text-muted small mb-0">Membre depuis le @Model.DateCreation.ToLocalTime().ToString("dd MMMM yyyy")</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Account" asp-action="Orders" class="btn btn-ts-outline btn-sm">Mes commandes (@Model.OrdersCount)</a>
+        <a asp-controller="Account" asp-action="Wishlist" class="btn btn-ts-outline btn-sm">Mes favoris (@Model.WishlistCount)</a>
+    </div>
+</div>
+
+<!-- 3 Indicateurs Personnels -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="ts-kpi-card">
+            <div class="ts-kpi-label">Commandes passées</div>
+            <div class="ts-kpi-value">@Model.OrdersCount</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="ts-kpi-card">
+            <div class="ts-kpi-label">Total achats</div>
+            <div class="ts-kpi-value">@Model.TotalSpent.ToString("N2")&nbsp;DH</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="ts-kpi-card">
+            <div class="ts-kpi-label">Produits favoris</div>
+            <div class="ts-kpi-value">@Model.WishlistCount</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Coordonnées -->
+    <div class="col-lg-7">
+        <div class="ts-surface p-4">
+            <h2 class="h5 fw-bold mb-3">Informations personnelles &amp; livraison</h2>
+            <form asp-controller="Account" asp-action="Profile" method="post" novalidate>
+                <div class="mb-3">
+                    <label asp-for="Nom" class="form-label small fw-semibold"></label>
+                    <input asp-for="Nom" class="form-control" autocomplete="name" required />
+                    <span asp-validation-for="Nom" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Adresse email</label>
+                    <input type="email" value="@Model.Email" class="form-control bg-light" disabled />
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="Telephone" class="form-label small fw-semibold"></label>
+                        <input asp-for="Telephone" type="tel" class="form-control" autocomplete="tel" placeholder="ex : 0661248910…" />
+                        <span asp-validation-for="Telephone" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="VilleParDefaut" class="form-label small fw-semibold"></label>
+                        <select asp-for="VilleParDefaut" class="form-select">
+                            @foreach (var v in CheckoutViewModel.VillesMaroc)
+                            {
+                                <option value="@v">@v</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="AdresseParDefaut" class="form-label small fw-semibold"></label>
+                    <input asp-for="AdresseParDefaut" class="form-control" autocomplete="street-address" placeholder="Votre adresse de livraison habituelle…" />
+                </div>
+
+                <button type="submit" class="btn btn-ts-primary">Enregistrer mes informations</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Sécurité Mot de Passe -->
+    <div class="col-lg-5">
+        <div class="ts-surface p-4">
+            <h2 class="h5 fw-bold mb-3">Changer mon mot de passe</h2>
+            <form asp-controller="Account" asp-action="ChangePassword" method="post">
+                <div class="mb-3">
+                    <label for="MotDePasseActuel" class="form-label small fw-semibold">Mot de passe actuel</label>
+                    <input id="MotDePasseActuel" name="MotDePasseActuel" type="password" class="form-control" autocomplete="current-password" required />
+                </div>
+                <div class="mb-3">
+                    <label for="NouveauMotDePasse" class="form-label small fw-semibold">Nouveau mot de passe (6 caractères min.)</label>
+                    <input id="NouveauMotDePasse" name="NouveauMotDePasse" type="password" class="form-control" autocomplete="new-password" minlength="6" required />
+                </div>
+                <div class="mb-4">
+                    <label for="ConfirmationMotDePasse" class="form-label small fw-semibold">Confirmer le nouveau mot de passe</label>
+                    <input id="ConfirmationMotDePasse" name="ConfirmationMotDePasse" type="password" class="form-control" autocomplete="new-password" minlength="6" required />
+                </div>
+                <button type="submit" class="btn btn-ts-dark w-100">Mettre à jour le mot de passe</button>
+            </form>
+        </div>
+    </div>
+</div>
